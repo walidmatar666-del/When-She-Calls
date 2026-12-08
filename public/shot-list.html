@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subway Call — Production Shot List (2:18)</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 36px 28px 64px;
+      background: #050505;
+      color: #f4f4f5;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid #27272a;
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.02em; }
+    .meta { color: #a1a1aa; font-size: 14px; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .nowrap { white-space: nowrap; }
+    .muted { color: #a1a1aa; font-size: 13px; }
+    .expr { display: inline-block; margin-top: 6px; color: #5eead4; font-size: 13px; }
+    .deck {
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      background: #0b0d10;
+      padding: 22px;
+      margin-bottom: 28px;
+    }
+    .deck-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #1f242c;
+      margin-bottom: 18px;
+    }
+    .deck-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pass-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #27272a;
+      background: #0d0f12;
+    }
+    .pass-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #a1a1aa;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .pass-btn:hover { color: #f4f4f5; }
+    .pass-btn.is-active { background: #2dd4bf; color: #050505; }
+    .nav-controls { display: flex; align-items: center; gap: 8px; }
+    .key-hint { color: #a1a1aa; font-size: 12px; margin-right: 6px; }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid #27272a;
+      background: #12151a;
+      color: #f4f4f5;
+      border-radius: 8px;
+      height: 36px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn:hover:not(:disabled) { border-color: #2dd4bf; color: #5eead4; }
+    .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .deck-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .deck-grid { grid-template-columns: 1fr; } }
+    .deck h2 { margin: 0 0 8px; font-size: 24px; letter-spacing: -0.015em; }
+    .deck-action { margin: 0 0 16px; color: #d4d4d8; font-size: 14px; }
+    .deck-specs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 18px;
+      border-top: 1px solid #1f242c;
+      padding-top: 14px;
+      font-size: 13px;
+    }
+    @media (max-width: 600px) { .deck-specs { grid-template-columns: 1fr; } }
+    .spec-label { color: #a1a1aa; font-size: 12px; margin-bottom: 3px; }
+    .spec-val { color: #f4f4f5; }
+    .spec-expr { color: #5eead4; font-weight: 600; }
+    .deck-media {
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      background: #050505;
+      padding: 10px;
+    }
+    .deck-media img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #0b0d10;
+    }
+    .deck-media-caption {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #a1a1aa;
+    }
+    .compare-section {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid #1f242c;
+    }
+    .compare-section[hidden] { display: none; }
+    .compare-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .compare-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #5eead4;
+      letter-spacing: 0.02em;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .compare-card {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px dashed rgba(45, 212, 191, 0.45);
+      background: #050505;
+      color: #f4f4f5;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .compare-card:hover { border-color: #2dd4bf; background: #0d1117; }
+    .compare-card.is-selected {
+      border-style: solid;
+      border-color: #2dd4bf;
+      background: rgba(45, 212, 191, 0.08);
+    }
+    .compare-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #0b0d10;
+    }
+    .compare-card-head {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .compare-card-note {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #a1a1aa;
+      line-height: 1.45;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 44px; }
+    th {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid #3f3f46;
+      color: #a1a1aa;
+      font-weight: 600;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    td {
+      padding: 16px 14px;
+      border-bottom: 1px solid #18181b;
+      vertical-align: top;
+    }
+    tbody tr { cursor: pointer; transition: background 0.12s ease; }
+    tbody tr:hover td { background: #0d0f12; }
+    tbody tr.is-active td { background: rgba(45, 212, 191, 0.1); border-bottom-color: rgba(45, 212, 191, 0.35); }
+    tbody tr:focus-visible { outline: 2px solid #2dd4bf; outline-offset: -2px; }
+    .sheets {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    figure { margin: 0; border: 1px solid #27272a; border-radius: 12px; overflow: hidden; background: #0d0f12; cursor: pointer; }
+    figure.is-wip { border-style: dashed; border-color: rgba(45, 212, 191, 0.55); }
+    figure.is-active { border-style: solid; border-color: #2dd4bf; }
+    figure img { display: block; width: 100%; height: auto; }
+    figcaption { padding: 12px 14px; font-size: 13px; color: #d4d4d8; }
+    @media print {
+      body { background: #fff; color: #111; }
+      .deck, .nav-controls, .pass-switch { display: none; }
+      .muted { color: #444; }
+      .expr { color: #0f766e; }
+      th, td { border-color: #d4d4d8; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Subway Call — Production Shot List</h1>
+        <div class="meta">Protagonist: Evan &middot; Style: Procedural Flat-Shaded Low-Poly &middot; Target: 24 fps &middot; Audio: Web Audio (No Subtitles)</div>
+      </div>
+      <div class="meta mono">20 Shots &middot; 2:18 (138s) &middot; 24 fps</div>
+    </header>
+
+    <section class="deck" aria-label="Interactive shot inspector">
+      <div class="deck-top">
+        <div class="meta mono" id="deck-counter">Shot 0a (1 of 20) · 0:00 – 0:08 · Street Walk</div>
+        <div class="deck-actions">
+          <div class="pass-switch" role="group" aria-label="Storyboard lens pass">
+            <button type="button" class="pass-btn" id="pass-original">Original Baseline</button>
+            <button type="button" class="pass-btn is-active" id="pass-dof">Cinematic DOF</button>
+          </div>
+          <div class="nav-controls">
+            <span class="key-hint mono">← / → Arrow Keys</span>
+            <button type="button" class="nav-btn" id="prev-shot" aria-label="Previous shot">← Prev</button>
+            <button type="button" class="nav-btn" id="next-shot" aria-label="Next shot">Next →</button>
+          </div>
+        </div>
+      </div>
+      <div class="deck-grid">
+        <div>
+          <h2 id="deck-title">Empty Bird’s-Eye Street</h2>
+          <p class="deck-action" id="deck-action">The street is completely empty in the rain and creeping mist (subway further ahead out of frame). Approaching footsteps begin faintly in the distance.</p>
+          <div class="deck-specs">
+            <div>
+              <div class="spec-label">Camera &amp; Movement</div>
+              <div class="spec-val" id="deck-camera">High-Angle Bird’s-Eye Establishing Shot</div>
+              <div class="muted" id="deck-move">Static hold from high above the dark rooftops looking steeply down the empty street</div>
+            </div>
+            <div>
+              <div class="spec-label">Facial Expression Beat</div>
+              <div class="spec-expr" id="deck-expr">None (Empty Street)</div>
+            </div>
+            <div>
+              <div class="spec-label">Lighting &amp; Atmosphere</div>
+              <div class="muted" id="deck-light">Dark decaying rooftops frame the street; lone amber streetlamp casts a tight warm pool over wet puddles and dark trash bags.</div>
+            </div>
+            <div>
+              <div class="spec-label">Web Audio Cue</div>
+              <div class="spec-val" id="deck-audio">Steady heavy rain hiss, low distant city night drone, faint approaching wet footsteps.</div>
+            </div>
+          </div>
+        </div>
+        <div class="deck-media">
+          <img id="deck-img" src="/src/assets/accepted_shots/shot_00_no_subway_1796643052033.jpg" alt="Empty Bird’s-Eye Street" referrerpolicy="no-referrer" />
+          <div class="deck-media-caption">
+            <span id="deck-media-label">Approved Storyboard</span>
+            <span class="mono" id="deck-media-code">#0a</span>
+          </div>
+        </div>
+      </div>
+      <div class="compare-section" id="deck-compare" hidden>
+        <div class="compare-header">
+          <span class="compare-title" id="deck-compare-title">Compare Versions</span>
+          <span class="muted">Click either card to preview in the main viewer above</span>
+        </div>
+        <div class="compare-grid" id="deck-compare-grid"></div>
+      </div>
+    </section>
+
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Timecode</th>
+          <th>Beat</th>
+          <th>Camera</th>
+          <th>Action &amp; Expression</th>
+          <th>Lighting &amp; Atmosphere</th>
+          <th>Web Audio Cue</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+      <tr data-shot-index="0" class="is-active" tabindex="0">
+        <td class="mono">0a</td>
+        <td class="mono nowrap">0:00 – 0:08 <span class="muted">(8s)</span></td>
+        <td><strong>Empty Bird’s-Eye Street</strong><br><span class="muted">Street Walk</span></td>
+        <td><strong>High-Angle Bird’s-Eye Establishing Shot</strong><br><span class="muted">Static hold from high above the dark rooftops looking steeply down the empty street</span></td>
+        <td>The street is completely empty in the rain and creeping mist (subway further ahead out of frame). Approaching footsteps begin faintly in the distance.<br><span class="expr">Expression: None (Empty Street)</span></td>
+        <td>Dark decaying rooftops frame the street; lone amber streetlamp casts a tight warm pool over wet puddles and dark trash bags.</td>
+        <td>Steady heavy rain hiss, low distant city night drone, faint approaching wet footsteps.</td>
+      </tr>
+
+      <tr data-shot-index="1" class="" tabindex="0">
+        <td class="mono">0b</td>
+        <td class="mono nowrap">0:08 – 0:16 <span class="muted">(8s)</span></td>
+        <td><strong>Emerging From the Mist</strong><br><span class="muted">Street Walk</span></td>
+        <td><strong>High-Angle Bird’s-Eye Match Cut</strong><br><span class="muted">Locked on the exact same high-angle rooftop framing as Shot 0a</span></td>
+        <td>Evan emerges slowly out of the dark mist bank near the streetlamp pool—black hoodie with hood up, dark backpack, blue jeans, hands buried in pockets.<br><span class="expr">Expression: Weary Neutral</span></td>
+        <td>Unchanged dark exposure and mist density; warm amber edge light grazes his hood and jeans as his boots clear the fog.</td>
+        <td>Approaching wet concrete footsteps grow clearer underneath the steady rain.</td>
+      </tr>
+
+      <tr data-shot-index="2" class="" tabindex="0">
+        <td class="mono">1a</td>
+        <td class="mono nowrap">0:16 – 0:25 <span class="muted">(9s)</span></td>
+        <td><strong>Worm’s-Eye Street Approach</strong><br><span class="muted">Street Walk</span></td>
+        <td><strong>Worm’s-Eye Medium-Wide</strong><br><span class="muted">Low ground-level hold inches above the wet puddle and cracked curb, tilting slightly up</span></td>
+        <td>Evan walks steadily forward through the mist under the lone streetlamp as dark brick buildings loom ominously overhead on both sides.<br><span class="expr">Expression: Weary Neutral</span></td>
+        <td>Dim amber lamp glows behind his shoulder; oil-dark foreground puddle catches raindrop ripples and faint reflections.</td>
+        <td>Close rhythmic wet concrete footsteps advancing toward the lens; rain pattering on asphalt.</td>
+      </tr>
+
+      <tr data-shot-index="3" class="" tabindex="0">
+        <td class="mono">1b</td>
+        <td class="mono nowrap">0:25 – 0:31 <span class="muted">(6s)</span></td>
+        <td><strong>Foreshortened Step Over Lens</strong><br><span class="muted">Street Walk</span></td>
+        <td><strong>Extreme Wide-Angle Worm’s-Eye</strong><br><span class="muted">18mm wide-angle fixed on pavement as Evan steps directly up to and nearly over the camera</span></td>
+        <td>Evan’s forward leg in blue jeans and worn boot looms huge in the foreground from wide-angle foreshortening as he walks right past the lens.<br><span class="expr">Expression: Weary Neutral</span></td>
+        <td>Steep upward shadows swallow the upper building facades into pitch black while the lamp glows behind his waist.</td>
+        <td>Heavy close splash-step directly beside the camera; rain streaks rush past.</td>
+      </tr>
+
+      <tr data-shot-index="4" class="" tabindex="0">
+        <td class="mono">1c</td>
+        <td class="mono nowrap">0:31 – 0:38 <span class="muted">(7s)</span></td>
+        <td><strong>Passing Behind His Back</strong><br><span class="muted">Street Walk</span></td>
+        <td><strong>Low Rear-Angle Pivot</strong><br><span class="muted">Pivots low from pavement level to watch Evan’s back as he continues past the camera</span></td>
+        <td>Evan’s draped black hood and dark backpack move away from the foreground down the shadowy wet street toward the distant subway entrance glowing faintly ahead on the right.<br><span class="expr">Expression: Weary Neutral (Seen From Behind)</span></td>
+        <td>Subtle rim light traces the edge of his hood and backpack straps against the dark rainy street ahead, where a faint pale-teal glow leaks from the distant subway railings on the right curb.</td>
+        <td>Wet footsteps transition smoothly into a steady forward walking rhythm.</td>
+      </tr>
+
+      <tr data-shot-index="5" class="" tabindex="0">
+        <td class="mono">02</td>
+        <td class="mono nowrap">0:38 – 0:49 <span class="muted">(11s)</span></td>
+        <td><strong>Over-the-Shoulder Street Walk</strong><br><span class="muted">Street Walk</span></td>
+        <td><strong>Close Over-the-Shoulder Tracking Shot</strong><br><span class="muted">Tracks tightly just behind Evan’s right shoulder at hood and upper-backpack height</span></td>
+        <td>Framed closely past his hood and upper backpack, Evan walks unhurriedly down the wet street as the rusted subway entrance comes into view ahead right.<br><span class="expr">Expression: Weary Neutral</span></td>
+        <td>Distant amber streetlamp fades behind; faint pale-teal glow begins bleeding up from the subway stairwell ahead right.</td>
+        <td>Steady wet sidewalk footsteps; subtle low urban night hum.</td>
+      </tr>
+
+      <tr data-shot-index="6" class="" tabindex="0">
+        <td class="mono">03</td>
+        <td class="mono nowrap">0:49 – 0:59 <span class="muted">(10s)</span></td>
+        <td><strong>Passing the Station &amp; 1st Call</strong><br><span class="muted">First Call</span></td>
+        <td><strong>Orthographic Upper-Body Side View</strong><br><span class="muted">Flat 90° orthographic side-tracking camera framed from waist/backpack upward, locking as he freezes</span></td>
+        <td>In crisp upper-body profile, Evan walks right-to-left past the rusted subway railings and stairwell opening. At 0:54 he freezes mid-stride, shoulders stiffening.<br><span class="expr">Expression: Weary Neutral → Guarded Listening</span></td>
+        <td>Sickly pale-teal fluorescent tube inside the dark stairwell flickers erratically against his hood and backpack silhouette.</td>
+        <td>Footsteps halt abruptly at 0:54; hollow metallic rail scrape + cold tunnel wind exhale echoes from the stairs.</td>
+      </tr>
+
+      <tr data-shot-index="7" class="" tabindex="0">
+        <td class="mono">04</td>
+        <td class="mono nowrap">0:59 – 1:09 <span class="muted">(10s)</span></td>
+        <td><strong>Walk Past &amp; First Call Reaction</strong><br><span class="muted">First Call</span></td>
+        <td><strong>3/4 View Upper-Body Shot</strong><br><span class="muted">Tracks slightly in front of Evan, keeping the glowing subway stairwell behind him on his left</span></td>
+        <td>Evan walks forward past the entrance with the subway stairwell behind his left shoulder, slows as the strange sound echoes, and listens guardedly.<br><span class="expr">Expression: Weary Neutral → Guarded / Listening</span></td>
+        <td>Subtle cool teal stairwell light grazes the left rim of his hood and sleeve against the dark wet street.</td>
+        <td>Tense quiet beneath steady rain; 60Hz fluorescent hum buzzing from the stairwell behind him.</td>
+      </tr>
+
+      <tr data-shot-index="8" class="" tabindex="0">
+        <td class="mono">05</td>
+        <td class="mono nowrap">1:09 – 1:17 <span class="muted">(8s)</span></td>
+        <td><strong>Front Glance Left at the Subway</strong><br><span class="muted">First Call</span></td>
+        <td><strong>One-Point Front Upper-Body Shot</strong><br><span class="muted">Straight-on centered one-point lock down the wet street behind Evan from mid-chest upward</span></td>
+        <td>Chest facing straight ahead, Evan slowly shifts both eyes left out of the corner of his eye toward the glowing subway behind him, pauses, and shakes it off.<br><span class="expr">Expression: Guarded Side-Eye → Dismissive Fatigue</span></td>
+        <td>Centered one-point street slick with rain reflections; pale-teal stairwell light on the left grazes his hood while amber streetlamps recede on the right.</td>
+        <td>Tense quiet beneath steady rain, soft weary exhale, faint wet jacket rustle.</td>
+      </tr>
+
+      <tr data-shot-index="9" class="" tabindex="0">
+        <td class="mono">06</td>
+        <td class="mono nowrap">1:17 – 1:29 <span class="muted">(12s)</span></td>
+        <td><strong>Walking Away &amp; The Name Call</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>One-Point Front Upper-Body Tracking Shot</strong><br><span class="muted">Tracks backward in the same straight-on one-point perspective as Shot 05, halting when he stops</span></td>
+        <td>Resumes walking forward away from the station so the glowing subway recedes further back on the left. At 1:24 he stops dead when his name echoes behind him.<br><span class="expr">Expression: Tense Hesitation</span></td>
+        <td>Wet one-point asphalt reflects receding amber streetlamps on the right while the pale-teal subway glow sits further back in mist on the left.</td>
+        <td>Slow wet footsteps stop dead at 1:24; cavern-echoed whisper &quot;Evan...&quot; drifts up from the subway.</td>
+      </tr>
+
+      <tr data-shot-index="10" class="" tabindex="0">
+        <td class="mono">07</td>
+        <td class="mono nowrap">1:29 – 1:37 <span class="muted">(8s)</span></td>
+        <td><strong>Slow Turn</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Slow Push-In Chest-Up Medium</strong><br><span class="muted">Arcs slightly while drifting inward as he pivots toward the station</span></td>
+        <td>Stands frozen for a beat, then slowly pivots 180 degrees to face the subway entrance, posture heavy and guarded.<br><span class="expr">Expression: Quiet Dread</span></td>
+        <td>Pale-teal stairwell glow catches his pale face, hood rim, backpack straps, and hoodie front against the dark wet street behind him.</td>
+        <td>Deep, low tunnel air hum begins rising slowly beneath the rain.</td>
+      </tr>
+
+      <tr data-shot-index="11" class="" tabindex="0">
+        <td class="mono">8a</td>
+        <td class="mono nowrap">1:37 – 1:42 <span class="muted">(5s)</span></td>
+        <td><strong>Worm’s-Eye Subway Approach</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Worm’s-Eye Low-Angle Foreground</strong><br><span class="muted">Locked inches above wet pavement; glowing subway entrance sits off-center to the left</span></td>
+        <td>Only Evan’s lower legs in blue jeans and worn boots fill the right foreground, looming large near the lens as he walks past toward the subway on the left.<br><span class="expr">Expression: None (Lower Legs Cropped)</span></td>
+        <td>Pale-teal fluorescent glow spills from the left subway opening across wet puddles and grazes his jeans and boots.</td>
+        <td>Heavy wet concrete footsteps striding close past the lens toward the stairwell.</td>
+      </tr>
+
+      <tr data-shot-index="12" class="" tabindex="0">
+        <td class="mono">8b</td>
+        <td class="mono nowrap">1:42 – 1:46 <span class="muted">(4s)</span></td>
+        <td><strong>Threshold — Locked Wide</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Locked Worm’s-Eye Wide (Same Frame as 8a)</strong><br><span class="muted">Identical motionless camera position from Shot 8a with subway off-center left</span></td>
+        <td>Evan now stands small in the distance right in front of the subway entrance, paused centered on the top concrete lip looking down into the stairs.<br><span class="expr">Expression: Guarded Listening (Distant Silhouette)</span></td>
+        <td>Subway tube backlights his small figure into a dark silhouette with crisp pale-teal rim light around his hood, shoulders, backpack, and jeans.</td>
+        <td>Footsteps halt at the concrete edge; distant fluorescent buzz and low tunnel draft.</td>
+      </tr>
+
+      <tr data-shot-index="13" class="" tabindex="0">
+        <td class="mono">8c</td>
+        <td class="mono nowrap">1:46 – 1:51 <span class="muted">(5s)</span></td>
+        <td><strong>Looking Up From the Stairs</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Wide Low-Angle Deep Stairwell Up-Shot</strong><br><span class="muted">Low wide-angle lens pulled deep under the dark stairwell overhang, tilted steeply up past long wet steps and rusted rails toward Evan</span></td>
+        <td>Evan stands as a lone figure at the top threshold peering down into the pitch-black stairwell, frozen above the descent.<br><span class="expr">Expression: Focused Squint</span></td>
+        <td>Off-frame pale-green fluorescent uplight washes the concrete walls and illuminates his face, hood interior, chest, and jeans against the dark rainy street behind him.</td>
+        <td>Sharp 60Hz fluorescent hum overhead and hollow stairwell air drone.</td>
+      </tr>
+
+      <tr data-shot-index="14" class="" tabindex="0">
+        <td class="mono">9a</td>
+        <td class="mono nowrap">1:51 – 1:54 <span class="muted">(3s)</span></td>
+        <td><strong>Threshold Hesitation</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Tight Upward Threshold Close-Up</strong><br><span class="muted">Steeper upward head-and-shoulders close-up from inside the stairwell looking up under Evan’s hood against the dark street</span></td>
+        <td>Evan freezes at the top step peering down into the abyss, weighing the descent before deciding to reach for his light.<br><span class="expr">Expression: Frozen Unease</span></td>
+        <td>Pale-green fluorescent uplight washes his chin, cheekbones, nose bridge, and hood rim with only dark rainy buildings and night sky behind him.</td>
+        <td>Hollow stairwell hum and quiet tense breath underneath the steady rain.</td>
+      </tr>
+
+      <tr data-shot-index="15" class="" tabindex="0">
+        <td class="mono">9b</td>
+        <td class="mono nowrap">1:54 – 1:57 <span class="muted">(3s)</span></td>
+        <td><strong>Reaching Into Backpack</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Macro Rear-3/4 Backpack Side-Pocket Close-Up</strong><br><span class="muted">Tight shallow-depth macro framed on the lower backpack side pocket, sleeve cuff, and reaching right hand</span></td>
+        <td>Pulls his right hand out of his hoodie pocket and reaches back into the open dark backpack side pocket.<br><span class="expr">Expression: None (Hand &amp; Backpack Insert)</span></td>
+        <td>Soft out-of-focus pale-green stairwell glow rises from below-right across his sleeve cuff and open pocket against the dark rainy street behind.</td>
+        <td>Sharp hoodie fabric brush followed by backpack pocket zipper and cloth rustle.</td>
+      </tr>
+
+      <tr data-shot-index="16" class="" tabindex="0">
+        <td class="mono">9c</td>
+        <td class="mono nowrap">1:57 – 2:00 <span class="muted">(3s)</span></td>
+        <td><strong>Drawing the Flashlight</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Macro Rear-3/4 Hand &amp; Flashlight Close-Up</strong><br><span class="muted">Matched macro angle from Shot 9b as his hand pulls the dark flashlight clear of the pocket</span></td>
+        <td>Draws the compact, unlit dark gunmetal flashlight cleanly out of the open backpack side pocket.<br><span class="expr">Expression: None (Hand &amp; Prop Insert)</span></td>
+        <td>Soft pale-green stairwell bokeh glow grazes his faceted knuckles, sleeve cuff, and the unlit flashlight barrel.</td>
+        <td>Fabric rustle as the flashlight clears the pocket rim.</td>
+      </tr>
+
+      <tr data-shot-index="17" class="" tabindex="0">
+        <td class="mono">9d</td>
+        <td class="mono nowrap">2:00 – 2:04 <span class="muted">(4s)</span></td>
+        <td><strong>Flashlight Beam Into the Stairs</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Wide Deep Stairwell Up-Shot (Matched to 8c)</strong><br><span class="muted">Same low wide-angle deep stairwell frame as Shot 8c looking steeply up at Evan under the ceiling overhang</span></td>
+        <td>Standing at the top threshold, Evan clicks the flashlight on in his right hand and angles it downward toward the center concrete steps and camera lens, casting a bright warm glare halo.<br><span class="expr">Expression: Focused Squint</span></td>
+        <td>Significantly darkened stairwell walls sink into deep shadow while the warm-white flashlight cone and glare halo flood the center steps toward the lens.</td>
+        <td>Crisp metallic flashlight click cuts through the fluorescent hum as the beam sweeps the steps.</td>
+      </tr>
+
+      <tr data-shot-index="18" class="" tabindex="0">
+        <td class="mono">10</td>
+        <td class="mono nowrap">2:04 – 2:12 <span class="muted">(8s)</span></td>
+        <td><strong>Slow Descent &amp; End Scene</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Centered High-Angle Down-the-Stairs POV</strong><br><span class="muted">Watches motionless centered just above the top step and rusted railings looking straight down as he descends into the dark</span></td>
+        <td>Halfway down the wet concrete stairs, Evan descends steadily with his back to the camera, sweeping the warm-white flashlight beam in his right hand across the damp right wall and lower steps as he disappears downward.<br><span class="expr">Expression: Frozen Unease (Hidden Under Hood)</span></td>
+        <td>Dimmed stairwell overhang sinks into near darkness while his right-hand warm-white flashlight beam sweeps across the damp concrete wall above the pitch-black bottom void and rain falls at the top threshold.</td>
+        <td>Heavy echoing stair footsteps receding downward beneath the steady rain.</td>
+      </tr>
+
+      <tr data-shot-index="19" class="" tabindex="0">
+        <td class="mono">11</td>
+        <td class="mono nowrap">2:12 – 2:18 <span class="muted">(6s)</span></td>
+        <td><strong>Empty Stairwell — Descended</strong><br><span class="muted">Name Call &amp; Descent</span></td>
+        <td><strong>Centered High-Angle Match Cut (Same Frame as 10)</strong><br><span class="muted">Locked motionless in the exact same overhead stairwell position from Shot 10</span></td>
+        <td>The stairwell is now completely empty—Evan and his flashlight beam are gone into the dark tunnel below, leaving only rain-slick puddles and falling rain before fading to black.<br><span class="expr">Expression: None (Empty Stairwell)</span></td>
+        <td>Dim pale-teal fluorescent tube flickers weakly above the empty wet steps and damp concrete walls while the bottom landing drops into an impenetrable pitch-black void.</td>
+        <td>Faint echoing footsteps fade out below; weak 60Hz fluorescent flicker buzz and steady rain fade to silence.</td>
+      </tr>
+      </tbody>
+    </table>
+
+    <div class="sheets">
+      <figure data-shot-index="0" class="is-active">
+        <img src="/src/assets/accepted_shots/shot_00_no_subway_1796643052033.jpg" alt="Storyboard 0a — Empty Bird’s-Eye Street" />
+        <figcaption>Storyboard 0a — Empty Bird’s-Eye Street</figcaption>
+      </figure>
+
+      <figure data-shot-index="1">
+        <img src="/src/assets/accepted_shots/shot_00b_no_subway_1796643224389.jpg" alt="Storyboard 0b — Emerging From the Mist" />
+        <figcaption>Storyboard 0b — Emerging From the Mist</figcaption>
+      </figure>
+
+      <figure data-shot-index="2">
+        <img src="/src/assets/accepted_shots/shot_01a_worms_eye_1796641951323.jpg" alt="Storyboard 1a — Worm’s-Eye Street Approach" />
+        <figcaption>Storyboard 1a — Worm’s-Eye Street Approach</figcaption>
+      </figure>
+
+      <figure data-shot-index="3">
+        <img src="/src/assets/accepted_shots/shot_01b_foreshortened_1796642161716.jpg" alt="Storyboard 1b — Foreshortened Step Over Lens" />
+        <figcaption>Storyboard 1b — Foreshortened Step Over Lens</figcaption>
+      </figure>
+
+      <figure data-shot-index="4">
+        <img src="/src/assets/accepted_shots/shot_1c_passing_forward_1796729493288.jpg" alt="Storyboard 1c — Passing Behind His Back" />
+        <figcaption>Storyboard 1c — Passing Behind His Back</figcaption>
+      </figure>
+
+      <figure data-shot-index="5">
+        <img src="/src/assets/accepted_shots_dof/shot_02_dof_ots_v3_1796731159193.jpg" alt="Storyboard 02 (Cinematic DOF) — Over-the-Shoulder Street Walk" />
+        <figcaption>Storyboard 02 (Cinematic DOF) — Over-the-Shoulder Street Walk</figcaption>
+      </figure>
+
+      <figure data-shot-index="6">
+        <img src="/src/assets/accepted_shots/shot_03_ortho_left_1796645157712.jpg" alt="Storyboard 03 — Passing the Station &amp; 1st Call" />
+        <figcaption>Storyboard 03 — Passing the Station &amp; 1st Call</figcaption>
+      </figure>
+
+      <figure data-shot-index="7">
+        <img src="/src/assets/accepted_shots/shot_04_blocked_34_1796650422560.jpg" alt="Storyboard 04 — Walk Past &amp; First Call Reaction" />
+        <figcaption>Storyboard 04 — Walk Past &amp; First Call Reaction</figcaption>
+      </figure>
+
+      <figure data-shot-index="8">
+        <img src="/src/assets/accepted_shots_dof/shot_05_dof_glance_1796732212537.jpg" alt="Storyboard 05 (Cinematic DOF) — Front Glance Left at the Subway" />
+        <figcaption>Storyboard 05 (Cinematic DOF) — Front Glance Left at the Subway</figcaption>
+      </figure>
+
+      <figure data-shot-index="9">
+        <img src="/src/assets/accepted_shots_dof/shot_06_dof_hesitation_1796732380012.jpg" alt="Storyboard 06 (Cinematic DOF) — Walking Away &amp; The Name Call" />
+        <figcaption>Storyboard 06 (Cinematic DOF) — Walking Away &amp; The Name Call</figcaption>
+      </figure>
+
+      <figure data-shot-index="10">
+        <img src="/src/assets/accepted_shots_dof/shot_07_dof_turn_1796732849827.jpg" alt="Storyboard 07 (Cinematic DOF) — Slow Turn" />
+        <figcaption>Storyboard 07 (Cinematic DOF) — Slow Turn</figcaption>
+      </figure>
+
+      <figure data-shot-index="11">
+        <img src="/src/assets/accepted_shots/shot_8a_worms_eye_1796677247314.jpg" alt="Storyboard 8a — Worm’s-Eye Subway Approach" />
+        <figcaption>Storyboard 8a — Worm’s-Eye Subway Approach</figcaption>
+      </figure>
+
+      <figure data-shot-index="12">
+        <img src="/src/assets/accepted_shots/shot_8b_threshold_1796681276436.jpg" alt="Storyboard 8b — Threshold — Locked Wide" />
+        <figcaption>Storyboard 8b — Threshold — Locked Wide</figcaption>
+      </figure>
+
+      <figure data-shot-index="13">
+        <img src="/src/assets/accepted_shots/shot_8c_deep_wide_1796722948175.jpg" alt="Storyboard 8c — Looking Up From the Stairs" />
+        <figcaption>Storyboard 8c — Looking Up From the Stairs</figcaption>
+      </figure>
+
+      <figure data-shot-index="14">
+        <img src="/src/assets/accepted_shots_dof/shot_9a_dof_dark_1796733016779.jpg" alt="Storyboard 9a (Cinematic DOF) — Threshold Hesitation" />
+        <figcaption>Storyboard 9a (Cinematic DOF) — Threshold Hesitation</figcaption>
+      </figure>
+
+      <figure data-shot-index="15">
+        <img src="/src/assets/accepted_shots/shot_9b_clean_1796725269145.jpg" alt="Storyboard 9b — Reaching Into Backpack" />
+        <figcaption>Storyboard 9b — Reaching Into Backpack</figcaption>
+      </figure>
+
+      <figure data-shot-index="16">
+        <img src="/src/assets/accepted_shots/shot_9c_flashlight_1796725681541.jpg" alt="Storyboard 9c — Drawing the Flashlight" />
+        <figcaption>Storyboard 9c — Drawing the Flashlight</figcaption>
+      </figure>
+
+      <figure data-shot-index="17">
+        <img src="/src/assets/accepted_shots/shot_9d_camera_beam_1796727415714.jpg" alt="Storyboard 9d — Flashlight Beam Into the Stairs" />
+        <figcaption>Storyboard 9d — Flashlight Beam Into the Stairs</figcaption>
+      </figure>
+
+      <figure data-shot-index="18">
+        <img src="/src/assets/accepted_shots/shot_10_descent_1796728240338.jpg" alt="Storyboard 10 — Slow Descent &amp; End Scene" />
+        <figcaption>Storyboard 10 — Slow Descent &amp; End Scene</figcaption>
+      </figure>
+
+      <figure data-shot-index="19">
+        <img src="/src/assets/accepted_shots/shot_11_empty_stairs_1796728889025.jpg" alt="Storyboard 11 — Empty Stairwell — Descended" />
+        <figcaption>Storyboard 11 — Empty Stairwell — Descended</figcaption>
+      </figure></div>
+  </div>
+
+  <script>
+    (function () {
+      const SHOTS = [{"id":1,"code":"0a","title":"Empty Bird’s-Eye Street","actLabel":"Street Walk","timecode":"0:00 – 0:08","durationSec":8,"cameraFraming":"High-Angle Bird’s-Eye Establishing Shot","cameraMove":"Static hold from high above the dark rooftops looking steeply down the empty street","action":"The street is completely empty in the rain and creeping mist (subway further ahead out of frame). Approaching footsteps begin faintly in the distance.","expression":"None (Empty Street)","lighting":"Dark decaying rooftops frame the street; lone amber streetlamp casts a tight warm pool over wet puddles and dark trash bags.","audioCue":"Steady heavy rain hiss, low distant city night drone, faint approaching wet footsteps.","previewSrc":"/src/assets/accepted_shots/shot_00_no_subway_1796643052033.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":2,"code":"0b","title":"Emerging From the Mist","actLabel":"Street Walk","timecode":"0:08 – 0:16","durationSec":8,"cameraFraming":"High-Angle Bird’s-Eye Match Cut","cameraMove":"Locked on the exact same high-angle rooftop framing as Shot 0a","action":"Evan emerges slowly out of the dark mist bank near the streetlamp pool—black hoodie with hood up, dark backpack, blue jeans, hands buried in pockets.","expression":"Weary Neutral","lighting":"Unchanged dark exposure and mist density; warm amber edge light grazes his hood and jeans as his boots clear the fog.","audioCue":"Approaching wet concrete footsteps grow clearer underneath the steady rain.","previewSrc":"/src/assets/accepted_shots/shot_00b_no_subway_1796643224389.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":3,"code":"1a","title":"Worm’s-Eye Street Approach","actLabel":"Street Walk","timecode":"0:16 – 0:25","durationSec":9,"cameraFraming":"Worm’s-Eye Medium-Wide","cameraMove":"Low ground-level hold inches above the wet puddle and cracked curb, tilting slightly up","action":"Evan walks steadily forward through the mist under the lone streetlamp as dark brick buildings loom ominously overhead on both sides.","expression":"Weary Neutral","lighting":"Dim amber lamp glows behind his shoulder; oil-dark foreground puddle catches raindrop ripples and faint reflections.","audioCue":"Close rhythmic wet concrete footsteps advancing toward the lens; rain pattering on asphalt.","previewSrc":"/src/assets/accepted_shots/shot_01a_worms_eye_1796641951323.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":4,"code":"1b","title":"Foreshortened Step Over Lens","actLabel":"Street Walk","timecode":"0:25 – 0:31","durationSec":6,"cameraFraming":"Extreme Wide-Angle Worm’s-Eye","cameraMove":"18mm wide-angle fixed on pavement as Evan steps directly up to and nearly over the camera","action":"Evan’s forward leg in blue jeans and worn boot looms huge in the foreground from wide-angle foreshortening as he walks right past the lens.","expression":"Weary Neutral","lighting":"Steep upward shadows swallow the upper building facades into pitch black while the lamp glows behind his waist.","audioCue":"Heavy close splash-step directly beside the camera; rain streaks rush past.","previewSrc":"/src/assets/accepted_shots/shot_01b_foreshortened_1796642161716.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":5,"code":"1c","title":"Passing Behind His Back","actLabel":"Street Walk","timecode":"0:31 – 0:38","durationSec":7,"cameraFraming":"Low Rear-Angle Pivot","cameraMove":"Pivots low from pavement level to watch Evan’s back as he continues past the camera","action":"Evan’s draped black hood and dark backpack move away from the foreground down the shadowy wet street toward the distant subway entrance glowing faintly ahead on the right.","expression":"Weary Neutral (Seen From Behind)","lighting":"Subtle rim light traces the edge of his hood and backpack straps against the dark rainy street ahead, where a faint pale-teal glow leaks from the distant subway railings on the right curb.","audioCue":"Wet footsteps transition smoothly into a steady forward walking rhythm.","previewSrc":"/src/assets/accepted_shots/shot_1c_passing_forward_1796729493288.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":6,"code":"02","title":"Over-the-Shoulder Street Walk","actLabel":"Street Walk","timecode":"0:38 – 0:49","durationSec":11,"cameraFraming":"Close Over-the-Shoulder Tracking Shot","cameraMove":"Tracks tightly just behind Evan’s right shoulder at hood and upper-backpack height","action":"Framed closely past his hood and upper backpack, Evan walks unhurriedly down the wet street as the rusted subway entrance comes into view ahead right.","expression":"Weary Neutral","lighting":"Distant amber streetlamp fades behind; faint pale-teal glow begins bleeding up from the subway stairwell ahead right.","audioCue":"Steady wet sidewalk footsteps; subtle low urban night hum.","previewSrc":"/src/assets/accepted_shots/shot_02_close_ots_1796644281515.jpg","previewStatus":"Original Baseline (Deep Focus)","dofSrc":"/src/assets/accepted_shots_dof/shot_02_dof_ots_v3_1796731159193.jpg","dofStatus":"Cinematic DOF (Approved)","dofSpec":"50mm subtle DOF — approaching subway entrance sharp; near foreground hood and distant street softly defocused.","wipVariants":[]},{"id":7,"code":"03","title":"Passing the Station & 1st Call","actLabel":"First Call","timecode":"0:49 – 0:59","durationSec":10,"cameraFraming":"Orthographic Upper-Body Side View","cameraMove":"Flat 90° orthographic side-tracking camera framed from waist/backpack upward, locking as he freezes","action":"In crisp upper-body profile, Evan walks right-to-left past the rusted subway railings and stairwell opening. At 0:54 he freezes mid-stride, shoulders stiffening.","expression":"Weary Neutral → Guarded Listening","lighting":"Sickly pale-teal fluorescent tube inside the dark stairwell flickers erratically against his hood and backpack silhouette.","audioCue":"Footsteps halt abruptly at 0:54; hollow metallic rail scrape + cold tunnel wind exhale echoes from the stairs.","previewSrc":"/src/assets/accepted_shots/shot_03_ortho_left_1796645157712.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":8,"code":"04","title":"Walk Past & First Call Reaction","actLabel":"First Call","timecode":"0:59 – 1:09","durationSec":10,"cameraFraming":"3/4 View Upper-Body Shot","cameraMove":"Tracks slightly in front of Evan, keeping the glowing subway stairwell behind him on his left","action":"Evan walks forward past the entrance with the subway stairwell behind his left shoulder, slows as the strange sound echoes, and listens guardedly.","expression":"Weary Neutral → Guarded / Listening","lighting":"Subtle cool teal stairwell light grazes the left rim of his hood and sleeve against the dark wet street.","audioCue":"Tense quiet beneath steady rain; 60Hz fluorescent hum buzzing from the stairwell behind him.","previewSrc":"/src/assets/accepted_shots/shot_04_blocked_34_1796650422560.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":9,"code":"05","title":"Front Glance Left at the Subway","actLabel":"First Call","timecode":"1:09 – 1:17","durationSec":8,"cameraFraming":"One-Point Front Upper-Body Shot","cameraMove":"Straight-on centered one-point lock down the wet street behind Evan from mid-chest upward","action":"Chest facing straight ahead, Evan slowly shifts both eyes left out of the corner of his eye toward the glowing subway behind him, pauses, and shakes it off.","expression":"Guarded Side-Eye → Dismissive Fatigue","lighting":"Centered one-point street slick with rain reflections; pale-teal stairwell light on the left grazes his hood while amber streetlamps recede on the right.","audioCue":"Tense quiet beneath steady rain, soft weary exhale, faint wet jacket rustle.","previewSrc":"/src/assets/accepted_shots/shot_05_onepoint_glance.png","previewStatus":"Original Baseline (Deep Focus)","dofSrc":"/src/assets/accepted_shots_dof/shot_05_dof_glance_1796732212537.jpg","dofStatus":"Cinematic DOF (Approved)","dofSpec":"50mm subtle DOF — Evan’s face and side-eye glance sharp; receding one-point street, teal subway tube, and amber lamps softly blurred.","wipVariants":[]},{"id":10,"code":"06","title":"Walking Away & The Name Call","actLabel":"Name Call & Descent","timecode":"1:17 – 1:29","durationSec":12,"cameraFraming":"One-Point Front Upper-Body Tracking Shot","cameraMove":"Tracks backward in the same straight-on one-point perspective as Shot 05, halting when he stops","action":"Resumes walking forward away from the station so the glowing subway recedes further back on the left. At 1:24 he stops dead when his name echoes behind him.","expression":"Tense Hesitation","lighting":"Wet one-point asphalt reflects receding amber streetlamps on the right while the pale-teal subway glow sits further back in mist on the left.","audioCue":"Slow wet footsteps stop dead at 1:24; cavern-echoed whisper \"Evan...\" drifts up from the subway.","previewSrc":"/src/assets/accepted_shots/shot_06_onepoint_far_subway_1796673463271.jpg","previewStatus":"Original Baseline (Deep Focus)","dofSrc":"/src/assets/accepted_shots_dof/shot_06_dof_hesitation_1796732380012.jpg","dofStatus":"Cinematic DOF (Approved)","dofSpec":"50mm subtle DOF — frozen wide-eyed expression sharp; distant misty subway entrance and receding amber lamps softened into shallow bokeh.","wipVariants":[]},{"id":11,"code":"07","title":"Slow Turn","actLabel":"Name Call & Descent","timecode":"1:29 – 1:37","durationSec":8,"cameraFraming":"Slow Push-In Chest-Up Medium","cameraMove":"Arcs slightly while drifting inward as he pivots toward the station","action":"Stands frozen for a beat, then slowly pivots 180 degrees to face the subway entrance, posture heavy and guarded.","expression":"Quiet Dread","lighting":"Pale-teal stairwell glow catches his pale face, hood rim, backpack straps, and hoodie front against the dark wet street behind him.","audioCue":"Deep, low tunnel air hum begins rising slowly beneath the rain.","previewSrc":"/src/assets/accepted_shots/shot_07_turn_1796676057883.jpg","previewStatus":"Original Baseline (Deep Focus)","dofSrc":"/src/assets/accepted_shots_dof/shot_07_dof_turn_1796732849827.jpg","dofStatus":"Cinematic DOF (Approved)","dofSpec":"50mm subtle DOF — Evan’s turning 3/4 face and hood overhang crisp; misty subway entrance and distant streetlamps softly defocused.","wipVariants":[]},{"id":12,"code":"8a","title":"Worm’s-Eye Subway Approach","actLabel":"Name Call & Descent","timecode":"1:37 – 1:42","durationSec":5,"cameraFraming":"Worm’s-Eye Low-Angle Foreground","cameraMove":"Locked inches above wet pavement; glowing subway entrance sits off-center to the left","action":"Only Evan’s lower legs in blue jeans and worn boots fill the right foreground, looming large near the lens as he walks past toward the subway on the left.","expression":"None (Lower Legs Cropped)","lighting":"Pale-teal fluorescent glow spills from the left subway opening across wet puddles and grazes his jeans and boots.","audioCue":"Heavy wet concrete footsteps striding close past the lens toward the stairwell.","previewSrc":"/src/assets/accepted_shots/shot_8a_worms_eye_1796677247314.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":13,"code":"8b","title":"Threshold — Locked Wide","actLabel":"Name Call & Descent","timecode":"1:42 – 1:46","durationSec":4,"cameraFraming":"Locked Worm’s-Eye Wide (Same Frame as 8a)","cameraMove":"Identical motionless camera position from Shot 8a with subway off-center left","action":"Evan now stands small in the distance right in front of the subway entrance, paused centered on the top concrete lip looking down into the stairs.","expression":"Guarded Listening (Distant Silhouette)","lighting":"Subway tube backlights his small figure into a dark silhouette with crisp pale-teal rim light around his hood, shoulders, backpack, and jeans.","audioCue":"Footsteps halt at the concrete edge; distant fluorescent buzz and low tunnel draft.","previewSrc":"/src/assets/accepted_shots/shot_8b_threshold_1796681276436.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":14,"code":"8c","title":"Looking Up From the Stairs","actLabel":"Name Call & Descent","timecode":"1:46 – 1:51","durationSec":5,"cameraFraming":"Wide Low-Angle Deep Stairwell Up-Shot","cameraMove":"Low wide-angle lens pulled deep under the dark stairwell overhang, tilted steeply up past long wet steps and rusted rails toward Evan","action":"Evan stands as a lone figure at the top threshold peering down into the pitch-black stairwell, frozen above the descent.","expression":"Focused Squint","lighting":"Off-frame pale-green fluorescent uplight washes the concrete walls and illuminates his face, hood interior, chest, and jeans against the dark rainy street behind him.","audioCue":"Sharp 60Hz fluorescent hum overhead and hollow stairwell air drone.","previewSrc":"/src/assets/accepted_shots/shot_8c_deep_wide_1796722948175.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":15,"code":"9a","title":"Threshold Hesitation","actLabel":"Name Call & Descent","timecode":"1:51 – 1:54","durationSec":3,"cameraFraming":"Tight Upward Threshold Close-Up","cameraMove":"Steeper upward head-and-shoulders close-up from inside the stairwell looking up under Evan’s hood against the dark street","action":"Evan freezes at the top step peering down into the abyss, weighing the descent before deciding to reach for his light.","expression":"Frozen Unease","lighting":"Pale-green fluorescent uplight washes his chin, cheekbones, nose bridge, and hood rim with only dark rainy buildings and night sky behind him.","audioCue":"Hollow stairwell hum and quiet tense breath underneath the steady rain.","previewSrc":"/src/assets/accepted_shots/shot_9a_upangle_1796724482612.jpg","previewStatus":"Original Baseline (Deep Focus)","dofSrc":"/src/assets/accepted_shots_dof/shot_9a_dof_dark_1796733016779.jpg","dofStatus":"Cinematic DOF (Approved)","dofSpec":"50mm subtle DOF — Evan’s green-lit close-up face and hood rim crisp; dark unlit apartment facades and night mist softened behind him.","wipVariants":[]},{"id":16,"code":"9b","title":"Reaching Into Backpack","actLabel":"Name Call & Descent","timecode":"1:54 – 1:57","durationSec":3,"cameraFraming":"Macro Rear-3/4 Backpack Side-Pocket Close-Up","cameraMove":"Tight shallow-depth macro framed on the lower backpack side pocket, sleeve cuff, and reaching right hand","action":"Pulls his right hand out of his hoodie pocket and reaches back into the open dark backpack side pocket.","expression":"None (Hand & Backpack Insert)","lighting":"Soft out-of-focus pale-green stairwell glow rises from below-right across his sleeve cuff and open pocket against the dark rainy street behind.","audioCue":"Sharp hoodie fabric brush followed by backpack pocket zipper and cloth rustle.","previewSrc":"/src/assets/accepted_shots/shot_9b_clean_1796725269145.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":17,"code":"9c","title":"Drawing the Flashlight","actLabel":"Name Call & Descent","timecode":"1:57 – 2:00","durationSec":3,"cameraFraming":"Macro Rear-3/4 Hand & Flashlight Close-Up","cameraMove":"Matched macro angle from Shot 9b as his hand pulls the dark flashlight clear of the pocket","action":"Draws the compact, unlit dark gunmetal flashlight cleanly out of the open backpack side pocket.","expression":"None (Hand & Prop Insert)","lighting":"Soft pale-green stairwell bokeh glow grazes his faceted knuckles, sleeve cuff, and the unlit flashlight barrel.","audioCue":"Fabric rustle as the flashlight clears the pocket rim.","previewSrc":"/src/assets/accepted_shots/shot_9c_flashlight_1796725681541.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":18,"code":"9d","title":"Flashlight Beam Into the Stairs","actLabel":"Name Call & Descent","timecode":"2:00 – 2:04","durationSec":4,"cameraFraming":"Wide Deep Stairwell Up-Shot (Matched to 8c)","cameraMove":"Same low wide-angle deep stairwell frame as Shot 8c looking steeply up at Evan under the ceiling overhang","action":"Standing at the top threshold, Evan clicks the flashlight on in his right hand and angles it downward toward the center concrete steps and camera lens, casting a bright warm glare halo.","expression":"Focused Squint","lighting":"Significantly darkened stairwell walls sink into deep shadow while the warm-white flashlight cone and glare halo flood the center steps toward the lens.","audioCue":"Crisp metallic flashlight click cuts through the fluorescent hum as the beam sweeps the steps.","previewSrc":"/src/assets/accepted_shots/shot_9d_camera_beam_1796727415714.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":19,"code":"10","title":"Slow Descent & End Scene","actLabel":"Name Call & Descent","timecode":"2:04 – 2:12","durationSec":8,"cameraFraming":"Centered High-Angle Down-the-Stairs POV","cameraMove":"Watches motionless centered just above the top step and rusted railings looking straight down as he descends into the dark","action":"Halfway down the wet concrete stairs, Evan descends steadily with his back to the camera, sweeping the warm-white flashlight beam in his right hand across the damp right wall and lower steps as he disappears downward.","expression":"Frozen Unease (Hidden Under Hood)","lighting":"Dimmed stairwell overhang sinks into near darkness while his right-hand warm-white flashlight beam sweeps across the damp concrete wall above the pitch-black bottom void and rain falls at the top threshold.","audioCue":"Heavy echoing stair footsteps receding downward beneath the steady rain.","previewSrc":"/src/assets/accepted_shots/shot_10_descent_1796728240338.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]},{"id":20,"code":"11","title":"Empty Stairwell — Descended","actLabel":"Name Call & Descent","timecode":"2:12 – 2:18","durationSec":6,"cameraFraming":"Centered High-Angle Match Cut (Same Frame as 10)","cameraMove":"Locked motionless in the exact same overhead stairwell position from Shot 10","action":"The stairwell is now completely empty—Evan and his flashlight beam are gone into the dark tunnel below, leaving only rain-slick puddles and falling rain before fading to black.","expression":"None (Empty Stairwell)","lighting":"Dim pale-teal fluorescent tube flickers weakly above the empty wet steps and damp concrete walls while the bottom landing drops into an impenetrable pitch-black void.","audioCue":"Faint echoing footsteps fade out below; weak 60Hz fluorescent flicker buzz and steady rain fade to silence.","previewSrc":"/src/assets/accepted_shots/shot_11_empty_stairs_1796728889025.jpg","previewStatus":"Approved Storyboard","dofSrc":null,"dofStatus":null,"dofSpec":null,"wipVariants":[]}];
+      let currentIndex = 0;
+      let globalPass = 'dof';
+
+      const counterEl = document.getElementById('deck-counter');
+      const titleEl = document.getElementById('deck-title');
+      const actionEl = document.getElementById('deck-action');
+      const cameraEl = document.getElementById('deck-camera');
+      const moveEl = document.getElementById('deck-move');
+      const exprEl = document.getElementById('deck-expr');
+      const lightEl = document.getElementById('deck-light');
+      const audioEl = document.getElementById('deck-audio');
+      const imgEl = document.getElementById('deck-img');
+      const mediaLabelEl = document.getElementById('deck-media-label');
+      const mediaCodeEl = document.getElementById('deck-media-code');
+      const compareEl = document.getElementById('deck-compare');
+      const compareTitleEl = document.getElementById('deck-compare-title');
+      const compareGridEl = document.getElementById('deck-compare-grid');
+      const passOriginalBtn = document.getElementById('pass-original');
+      const passDofBtn = document.getElementById('pass-dof');
+      const prevBtn = document.getElementById('prev-shot');
+      const nextBtn = document.getElementById('next-shot');
+      const rows = Array.from(document.querySelectorAll('tbody tr[data-shot-index]'));
+      const figures = Array.from(document.querySelectorAll('figure[data-shot-index]'));
+      const selectedVariantByCode = {};
+      const perShotPassOverride = {};
+
+      function getEffectivePass(shot) {
+        if (!shot.dofSrc) return 'original';
+        return perShotPassOverride[shot.code] || globalPass;
+      }
+
+      function syncGalleryFigures() {
+        figures.forEach(function (fig) {
+          const idx = Number(fig.getAttribute('data-shot-index'));
+          const shot = SHOTS[idx];
+          if (!shot) return;
+          const img = fig.querySelector('img');
+          const cap = fig.querySelector('figcaption');
+          const useDof = globalPass === 'dof' && Boolean(shot.dofSrc);
+          const nextSrc = useDof ? shot.dofSrc : shot.previewSrc;
+          if (img && nextSrc) img.src = nextSrc;
+          if (cap) {
+            cap.textContent = useDof
+              ? 'Storyboard ' + shot.code + ' (' + (shot.dofStatus || 'Cinematic DOF') + ') — ' + shot.title
+              : 'Storyboard ' + shot.code + ' — ' + shot.title;
+          }
+          fig.classList.toggle('is-active', idx === currentIndex);
+        });
+      }
+
+      function renderCompare(shot) {
+        const variants = Array.isArray(shot.wipVariants) ? shot.wipVariants : [];
+        let compareItems = [];
+        let activeId = null;
+
+        if (shot.dofSrc) {
+          const eff = getEffectivePass(shot);
+          activeId = eff;
+          compareItems = [
+            {
+              id: 'original',
+              label: 'Original Baseline (Deep Focus)',
+              src: shot.previewSrc,
+              notes: 'Backed-up non-DOF deep-focus plate preserved from the baseline pass.'
+            },
+            {
+              id: 'dof',
+              label: shot.dofStatus || 'Cinematic DOF (35–50mm)',
+              src: shot.dofSrc,
+              notes: shot.dofSpec || 'Subtle 35mm–50mm optical depth of field.'
+            }
+          ];
+        } else if (variants.length >= 2) {
+          compareItems = variants;
+          activeId = selectedVariantByCode[shot.code] || variants[0].id;
+        }
+
+        if (compareItems.length < 2) {
+          compareEl.hidden = true;
+          compareGridEl.replaceChildren();
+          return;
+        }
+
+        compareEl.hidden = false;
+        compareTitleEl.textContent = 'Compare Versions — Shot ' + shot.code;
+        compareGridEl.replaceChildren();
+
+        compareItems.forEach(function (item) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'compare-card' + (item.id === activeId ? ' is-selected' : '');
+          const img = document.createElement('img');
+          img.src = item.src;
+          img.alt = 'Shot ' + shot.code + ' — ' + item.label;
+          img.referrerPolicy = 'no-referrer';
+          const head = document.createElement('div');
+          head.className = 'compare-card-head';
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = item.label;
+          const badgeSpan = document.createElement('span');
+          badgeSpan.className = 'mono';
+          badgeSpan.style.color = item.id === activeId ? '#5eead4' : '#a1a1aa';
+          badgeSpan.style.fontSize = '11px';
+          badgeSpan.textContent = item.id === activeId ? 'ACTIVE' : 'SELECT';
+          head.appendChild(titleSpan);
+          head.appendChild(badgeSpan);
+          btn.appendChild(img);
+          btn.appendChild(head);
+          if (item.notes) {
+            const noteEl = document.createElement('div');
+            noteEl.className = 'compare-card-note';
+            noteEl.textContent = item.notes;
+            btn.appendChild(noteEl);
+          }
+          btn.addEventListener('click', function () {
+            if (shot.dofSrc) {
+              perShotPassOverride[shot.code] = item.id;
+            } else {
+              selectedVariantByCode[shot.code] = item.id;
+            }
+            renderShot(currentIndex, false);
+          });
+          compareGridEl.appendChild(btn);
+        });
+      }
+
+      function renderShot(nextIndex, scrollRow) {
+        if (!SHOTS.length) return;
+        currentIndex = Math.max(0, Math.min(nextIndex, SHOTS.length - 1));
+        const shot = SHOTS[currentIndex];
+        const variants = Array.isArray(shot.wipVariants) ? shot.wipVariants : [];
+        const activeVariant = variants.length >= 2
+          ? (variants.find(function (v) { return v.id === selectedVariantByCode[shot.code]; }) || variants[0])
+          : null;
+        const effPass = getEffectivePass(shot);
+        const useDof = effPass === 'dof' && Boolean(shot.dofSrc);
+
+        passOriginalBtn.classList.toggle('is-active', globalPass === 'original');
+        passDofBtn.classList.toggle('is-active', globalPass === 'dof');
+
+        counterEl.textContent = 'Shot ' + shot.code + ' (' + (currentIndex + 1) + ' of ' + SHOTS.length + ') · ' + shot.timecode + ' · ' + shot.actLabel + (shot.dofSrc ? ' · DOF Available' : '');
+        titleEl.textContent = shot.title;
+        actionEl.textContent = shot.action;
+        cameraEl.textContent = shot.cameraFraming;
+        moveEl.textContent = shot.cameraMove;
+        exprEl.textContent = shot.expression;
+        lightEl.textContent = shot.lighting;
+        audioEl.textContent = shot.audioCue;
+        imgEl.src = useDof ? shot.dofSrc : (activeVariant ? activeVariant.src : shot.previewSrc);
+        imgEl.alt = 'Shot ' + shot.code + ': ' + shot.title + (useDof ? ' (Cinematic DOF)' : (activeVariant ? ' (' + activeVariant.label + ')' : ''));
+        mediaLabelEl.textContent = useDof ? (shot.dofStatus || 'Cinematic DOF') : (activeVariant ? activeVariant.label : shot.previewStatus);
+        mediaCodeEl.textContent = '#' + shot.code;
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === SHOTS.length - 1;
+        renderCompare(shot);
+
+        rows.forEach(function (row, idx) {
+          row.classList.toggle('is-active', idx === currentIndex);
+        });
+        syncGalleryFigures();
+
+        if (scrollRow && rows[currentIndex]) {
+          rows[currentIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+
+      passOriginalBtn.addEventListener('click', function () {
+        globalPass = 'original';
+        Object.keys(perShotPassOverride).forEach(function (k) { delete perShotPassOverride[k]; });
+        renderShot(currentIndex, false);
+      });
+      passDofBtn.addEventListener('click', function () {
+        globalPass = 'dof';
+        Object.keys(perShotPassOverride).forEach(function (k) { delete perShotPassOverride[k]; });
+        renderShot(currentIndex, false);
+      });
+
+      prevBtn.addEventListener('click', function () { renderShot(currentIndex - 1, false); });
+      nextBtn.addEventListener('click', function () { renderShot(currentIndex + 1, false); });
+
+      rows.forEach(function (row) {
+        row.addEventListener('click', function () {
+          renderShot(Number(row.getAttribute('data-shot-index')), false);
+        });
+        row.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            renderShot(Number(row.getAttribute('data-shot-index')), false);
+          }
+        });
+      });
+
+      figures.forEach(function (fig) {
+        fig.addEventListener('click', function () {
+          renderShot(Number(fig.getAttribute('data-shot-index')), true);
+        });
+      });
+
+      window.addEventListener('keydown', function (event) {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const tag = event.target && event.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          renderShot(currentIndex - 1, true);
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          renderShot(currentIndex + 1, true);
+        }
+      });
+
+      renderShot(0, false);
+    })();
+  </script>
+</body>
+</html>
