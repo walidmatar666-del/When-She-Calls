@@ -1,0 +1,6 @@
+{
+  "name": "Subway Call — Shot List & Production Bible",
+  "description": "90-second low-poly horror short film shot list, character turnaround, expression guide, and setting sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
