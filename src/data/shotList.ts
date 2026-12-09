@@ -63,6 +63,7 @@ export const ASSET_PATHS = {
   shot0bStoryboard: '/src/assets/accepted_shots/shot_00b_no_subway_1796643224389.jpg',
   shot1aStoryboard: '/src/assets/accepted_shots/shot_01a_worms_eye_1796641951323.jpg',
   shot1bStoryboard: '/src/assets/accepted_shots/shot_01b_foreshortened_1796642161716.jpg',
+  shot1bDofStoryboard: '/src/assets/accepted_shots_dof/shot_1b_dof_foot_1796736881835.jpg',
   shot1cStoryboard: '/src/assets/accepted_shots/shot_1c_passing_forward_1796729493288.jpg',
   shot02Storyboard: '/src/assets/accepted_shots/shot_02_close_ots_1796644281515.jpg',
   shot02DofStoryboard: '/src/assets/accepted_shots_dof/shot_02_dof_ots_v3_1796731159193.jpg',
@@ -174,6 +175,9 @@ export const SHOTS: ShotEntry[] = [
       'Heavy close splash-step directly beside the camera; rain streaks rush past.',
     referenceImage: ASSET_PATHS.turnaround,
     storyboardImage: ASSET_PATHS.shot1bStoryboard,
+    dofStoryboardImage: ASSET_PATHS.shot1bDofStoryboard,
+    dofSpec:
+      '24mm cinematic DOF — Evan’s face and upper body sharp; close foreground boot and towering street facades moderately defocused.',
   },
   {
     id: 5,

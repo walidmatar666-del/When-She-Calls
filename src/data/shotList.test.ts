@@ -88,7 +88,7 @@ test('reference sheets and standalone HTML export include 24fps, DOF assets, and
   const approvedDofShots = SHOTS.filter((s) => Boolean(s.dofStoryboardImage));
   assert.deepEqual(
     approvedDofShots.map((s) => s.code),
-    ['02', '05', '06', '07', '9a'],
+    ['1b', '02', '05', '06', '07', '9a'],
   );
   for (const shot of approvedDofShots) {
     const dofSrc = shot.dofStoryboardImage;
@@ -98,7 +98,7 @@ test('reference sheets and standalone HTML export include 24fps, DOF assets, and
   }
 
   const dofShots = SHOTS.filter((s) => Boolean(s.dofStoryboardImage || s.dofWipStoryboardImage));
-  assert.equal(dofShots.length, 5);
+  assert.equal(dofShots.length, 6);
   for (const shot of dofShots) {
     const dofSrc = shot.dofStoryboardImage ?? shot.dofWipStoryboardImage;
     assert.ok(dofSrc);

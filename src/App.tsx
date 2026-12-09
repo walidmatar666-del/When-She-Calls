@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, Maximize2, Volume2 } from 'lucide-react';
+import { ArrowDown, Box, Film, Maximize2, Volume2 } from 'lucide-react';
 import {
   ASSET_PATHS,
   AUDIO_LAYERS,
@@ -13,13 +13,24 @@ import {
 import { TopBar } from './components/TopBar';
 import { ShotTimeline } from './components/ShotTimeline';
 import { ReferenceLightbox } from './components/ReferenceLightbox';
+import { CharacterWorkshop } from './components/CharacterWorkshop';
+import { WorkspaceTab } from './three/evanRigTypes';
 
 export default function App() {
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('character');
   const [selectedShotId, setSelectedShotId] = useState<number>(1);
   const [lightboxSheet, setLightboxSheet] = useState<ReferenceSheet | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const totalSec = getTotalRuntimeSec(SHOTS);
+
+  const handleNavigateSection = (sectionId: string) => {
+    setWorkspaceTab('bible');
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(sectionId);
+      el?.scrollIntoView({ behavior: 'smooth' });
+    });
+  };
 
   const handleDownloadHtml = () => {
     const html = buildStandaloneShotListHtml(SHOTS);
@@ -35,10 +46,65 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-zinc-100">
-      <TopBar onDownloadHtml={handleDownloadHtml} />
+    <div
+      className={
+        workspaceTab === 'character'
+          ? 'h-screen flex flex-col overflow-hidden bg-[#050505] text-zinc-100'
+          : 'min-h-screen bg-[#050505] text-zinc-100'
+      }
+    >
+      <TopBar onDownloadHtml={handleDownloadHtml} onNavigateSection={handleNavigateSection} />
 
-      <main>
+      <div className="border-b border-zinc-800/80 bg-[#080a0d]">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-2.5">
+          <div
+            role="tablist"
+            aria-label="Workspace mode"
+            className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-[#0d0f12] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'bible'}
+              onClick={() => setWorkspaceTab('bible')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2dd4bf] ${
+                workspaceTab === 'bible'
+                  ? 'bg-[#2dd4bf] text-[#050505]'
+                  : 'text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              <Film className="h-3.5 w-3.5" aria-hidden="true" />
+              Production Bible
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'character'}
+              onClick={() => setWorkspaceTab('character')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2dd4bf] ${
+                workspaceTab === 'character'
+                  ? 'bg-[#2dd4bf] text-[#050505]'
+                  : 'text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              <Box className="h-3.5 w-3.5" aria-hidden="true" />
+              3D Character
+            </button>
+          </div>
+
+          <p className="text-xs text-zinc-400">
+            Modular Character Build <span aria-hidden="true">·</span> All Modules Approved <span aria-hidden="true">·</span> Weighted SkinnedMesh Rig (Gate 2)
+          </p>
+        </div>
+      </div>
+
+      {workspaceTab === 'character' ? (
+        <main className="flex-1 min-h-0 flex flex-col">
+          <CharacterWorkshop />
+        </main>
+      ) : (
+        <>
+          <main>
         {/* Hero Split */}
         <section id="overview" className="mx-auto max-w-[1200px] px-6 pt-12 pb-10">
           <div className="grid gap-8 lg:grid-cols-[1.05fr_1.25fr] items-stretch">
@@ -252,6 +318,8 @@ export default function App() {
           </span>
         </div>
       </footer>
+        </>
+      )}
 
       <ReferenceLightbox sheet={lightboxSheet} onClose={() => setLightboxSheet(null)} />
     </div>
