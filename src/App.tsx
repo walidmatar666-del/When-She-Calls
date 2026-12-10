@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowDown, Box, Film, Maximize2, Volume2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowDown, Maximize2, Volume2 } from 'lucide-react';
 import {
   ASSET_PATHS,
   AUDIO_LAYERS,
@@ -14,13 +14,16 @@ import { TopBar } from './components/TopBar';
 import { ShotTimeline } from './components/ShotTimeline';
 import { ReferenceLightbox } from './components/ReferenceLightbox';
 import { CharacterWorkshop } from './components/CharacterWorkshop';
-import { WorkspaceTab } from './three/evanRigTypes';
+import { EnvironmentWorkshop } from './components/EnvironmentWorkshop';
+import { WorkspaceTab } from './three/types';
 
 export default function App() {
-  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('character');
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('environment');
   const [selectedShotId, setSelectedShotId] = useState<number>(1);
   const [lightboxSheet, setLightboxSheet] = useState<ReferenceSheet | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [exportLabel, setExportLabel] = useState<string | null>(null);
+  const exportGlbRef = useRef<(() => void) | null>(null);
 
   const totalSec = getTotalRuntimeSec(SHOTS);
 
@@ -48,59 +51,40 @@ export default function App() {
   return (
     <div
       className={
-        workspaceTab === 'character'
+        workspaceTab !== 'bible'
           ? 'h-screen flex flex-col overflow-hidden bg-[#050505] text-zinc-100'
           : 'min-h-screen bg-[#050505] text-zinc-100'
       }
     >
-      <TopBar onDownloadHtml={handleDownloadHtml} onNavigateSection={handleNavigateSection} />
-
-      <div className="border-b border-zinc-800/80 bg-[#080a0d]">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-2.5">
-          <div
-            role="tablist"
-            aria-label="Workspace mode"
-            className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-[#0d0f12] p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'bible'}
-              onClick={() => setWorkspaceTab('bible')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2dd4bf] ${
-                workspaceTab === 'bible'
-                  ? 'bg-[#2dd4bf] text-[#050505]'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
-            >
-              <Film className="h-3.5 w-3.5" aria-hidden="true" />
-              Production Bible
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'character'}
-              onClick={() => setWorkspaceTab('character')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2dd4bf] ${
-                workspaceTab === 'character'
-                  ? 'bg-[#2dd4bf] text-[#050505]'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
-            >
-              <Box className="h-3.5 w-3.5" aria-hidden="true" />
-              3D Character
-            </button>
-          </div>
-
-          <p className="text-xs text-zinc-400">
-            Modular Character Build <span aria-hidden="true">·</span> All Modules Approved <span aria-hidden="true">·</span> Weighted SkinnedMesh Rig (Gate 2)
-          </p>
-        </div>
-      </div>
+      <TopBar
+        workspaceTab={workspaceTab}
+        onSelectWorkspaceTab={(tab) => {
+          setExportLabel(null);
+          setWorkspaceTab(tab);
+        }}
+        onDownloadHtml={handleDownloadHtml}
+        onExportGlb={() => exportGlbRef.current?.()}
+        exportLabel={exportLabel}
+        onNavigateSection={handleNavigateSection}
+      />
 
       {workspaceTab === 'character' ? (
         <main className="flex-1 min-h-0 flex flex-col">
-          <CharacterWorkshop />
+          <CharacterWorkshop
+            onRegisterExport={(fn) => {
+              exportGlbRef.current = fn;
+            }}
+            onExportStatusChange={setExportLabel}
+          />
+        </main>
+      ) : workspaceTab === 'environment' ? (
+        <main className="flex-1 min-h-0 flex flex-col">
+          <EnvironmentWorkshop
+            onRegisterExport={(fn) => {
+              exportGlbRef.current = fn;
+            }}
+            onExportStatusChange={setExportLabel}
+          />
         </main>
       ) : (
         <>

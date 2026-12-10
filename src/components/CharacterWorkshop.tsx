@@ -6,29 +6,35 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import {
   Camera,
   ChevronDown,
-  ChevronUp,
-  Download,
-  Layers,
+  ChevronRight,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCw,
-  Sliders,
-  Sparkles,
-  Sun,
 } from 'lucide-react';
-import { createEvanCharacterRig, EvanCharacterRig } from '../three/evanAssembly';
+import { createEvanCharacterRig, EvanCharacterRig } from '../three/character';
 import {
   CAMERA_PRESETS,
   CameraAngleId,
   EVAN_EXPRESSIONS,
+  EVAN_NEUTRAL_FACIAL_CONTROLS,
   EVAN_PARTS,
   EVAN_POSES,
   EvanExpressionId,
+  EvanFacialControls,
   EvanPartId,
   EvanPoseId,
+  getExpressionFacialControls,
   LIGHTING_PRESETS,
   LightingPresetId,
-} from '../three/evanRigTypes';
+} from '../three/types';
 
-type DockTab = 'parts' | 'expressions' | 'poses' | 'look' | 'export';
+type InspectorTab = 'parts' | 'expressions' | 'poses' | 'look';
+type FacialGroupKey = 'eyes' | 'brows' | 'mouth';
+
+export interface CharacterWorkshopProps {
+  onRegisterExport?: (fn: (() => void) | null) => void;
+  onExportStatusChange?: (label: string | null) => void;
+}
 
 const _targetCamPos = new THREE.Vector3();
 const _targetCamLook = new THREE.Vector3();
@@ -62,11 +68,18 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function CharacterWorkshop() {
+export function CharacterWorkshop({
+  onRegisterExport,
+  onExportStatusChange,
+}: CharacterWorkshopProps) {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
 
   const [activePart, setActivePart] = useState<EvanPartId>('assembled');
   const [activeExpression, setActiveExpression] = useState<EvanExpressionId>('weary-neutral');
+  const [facialControls, setFacialControls] = useState<EvanFacialControls>(() =>
+    getExpressionFacialControls('weary-neutral'),
+  );
+  const [isCustomFacialBlend, setIsCustomFacialBlend] = useState<boolean>(false);
   const [gazeDirection, setGazeDirection] = useState<number | null>(null);
   const [activePose, setActivePose] = useState<EvanPoseId>('pockets');
   const [poseAnimated, setPoseAnimated] = useState<boolean>(true);
@@ -75,9 +88,13 @@ export function CharacterWorkshop() {
   const [wireframe, setWireframe] = useState<boolean>(false);
   const [showBones, setShowBones] = useState<boolean>(false);
   const [turntable, setTurntable] = useState<boolean>(false);
-  const [dockTab, setDockTab] = useState<DockTab>('parts');
-  const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
-  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('parts');
+  const [panelCollapsed, setPanelCollapsed] = useState<boolean>(false);
+  const [openFacialGroups, setOpenFacialGroups] = useState<Record<FacialGroupKey, boolean>>({
+    eyes: true,
+    brows: false,
+    mouth: false,
+  });
   const [contextLost, setContextLost] = useState<boolean>(false);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
 
@@ -85,19 +102,31 @@ export function CharacterWorkshop() {
   const requestRenderRef = useRef<(() => void) | null>(null);
   const elapsedSecRef = useRef<number>(0);
   const exportPoseLockRef = useRef<boolean>(false);
+  const exportTimerRef = useRef<number | null>(null);
+  const isSoftwareGlRef = useRef<boolean>(false);
+  const morphTransitionRef = useRef<{
+    active: boolean;
+    current: EvanFacialControls;
+    target: EvanFacialControls;
+  }>({
+    active: false,
+    current: getExpressionFacialControls('weary-neutral'),
+    target: getExpressionFacialControls('weary-neutral'),
+  });
   const cameraTransitionRef = useRef<{
     active: boolean;
     position: THREE.Vector3;
     target: THREE.Vector3;
   }>({
     active: false,
-    position: new THREE.Vector3(1.72, 1.02, 2.72),
-    target: new THREE.Vector3(0, 0.74, 0.0),
+    position: new THREE.Vector3(1.85, 1.05, 3.05),
+    target: new THREE.Vector3(0, 0.84, 0.0),
   });
 
   const liveStateRef = useRef({
     activePart,
     activeExpression,
+    facialControls,
     gazeDirection,
     activePose,
     poseAnimated,
@@ -110,6 +139,7 @@ export function CharacterWorkshop() {
   liveStateRef.current = {
     activePart,
     activeExpression,
+    facialControls,
     gazeDirection,
     activePose,
     poseAnimated,
@@ -130,7 +160,7 @@ export function CharacterWorkshop() {
         return;
       }
       if (event.key === 'h' || event.key === 'H') {
-        setDockCollapsed((prev) => !prev);
+        setPanelCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -151,6 +181,7 @@ export function CharacterWorkshop() {
     }
 
     const isSoftwareGl = detectSoftwareWebGL();
+    isSoftwareGlRef.current = isSoftwareGl;
     const width = Math.max(mount.clientWidth, 320);
     const height = Math.max(mount.clientHeight, 320);
 
@@ -193,10 +224,10 @@ export function CharacterWorkshop() {
     pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.05, 30);
-    camera.position.set(1.72, 1.02, 2.72);
+    camera.position.set(1.85, 1.05, 3.05);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.74, 0.0);
+    controls.target.set(0, 0.84, 0.0);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
     controls.minDistance = 0.22;
@@ -211,7 +242,6 @@ export function CharacterWorkshop() {
     };
     controls.addEventListener('start', cancelTransition);
 
-    // Three-point studio lighting rig
     const keyLight = new THREE.DirectionalLight(initialLight.keyColor, initialLight.keyIntensity);
     keyLight.position.set(...initialLight.keyPosition);
     keyLight.target.position.set(0, 0.75, 0);
@@ -240,7 +270,6 @@ export function CharacterWorkshop() {
     rimLight.position.set(...initialLight.rimPosition);
     scene.add(rimLight);
 
-    // Subtle grounded turntable base & contact shadow
     const shadowTex = createContactShadowTexture();
     const contactShadowGeo = new THREE.PlaneGeometry(0.42, 0.42);
     const contactShadowMat = new THREE.MeshBasicMaterial({
@@ -340,7 +369,32 @@ export function CharacterWorkshop() {
       const live = liveStateRef.current;
       applyLightingPreset(live.lightingId);
       rig.setActivePart(live.activePart);
-      rig.setExpression(live.activeExpression);
+
+      const mTrans = morphTransitionRef.current;
+      if (mTrans.active) {
+        const lambda = 14;
+        const keys = Object.keys(mTrans.target) as (keyof EvanFacialControls)[];
+        let maxDiff = 0;
+        for (const key of keys) {
+          const nextVal = THREE.MathUtils.damp(
+            mTrans.current[key],
+            mTrans.target[key],
+            lambda,
+            delta,
+          );
+          mTrans.current[key] = nextVal;
+          maxDiff = Math.max(maxDiff, Math.abs(nextVal - mTrans.target[key]));
+        }
+        if (maxDiff < 0.002) {
+          Object.assign(mTrans.current, mTrans.target);
+          mTrans.active = false;
+        }
+        rig.setFacialControls(mTrans.current);
+      } else {
+        Object.assign(mTrans.current, live.facialControls);
+        rig.setFacialControls(live.facialControls);
+      }
+
       rig.setGazeOverride(live.gazeDirection);
       rig.setWireframe(live.wireframe);
 
@@ -373,20 +427,26 @@ export function CharacterWorkshop() {
 
       const trans = cameraTransitionRef.current;
       if (trans.active) {
-        const lambda = 7;
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, trans.position.x, lambda, delta);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, trans.position.y, lambda, delta);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, trans.position.z, lambda, delta);
-        controls.target.x = THREE.MathUtils.damp(controls.target.x, trans.target.x, lambda, delta);
-        controls.target.y = THREE.MathUtils.damp(controls.target.y, trans.target.y, lambda, delta);
-        controls.target.z = THREE.MathUtils.damp(controls.target.z, trans.target.z, lambda, delta);
-        if (
-          camera.position.distanceTo(trans.position) < 0.002 &&
-          controls.target.distanceTo(trans.target) < 0.002
-        ) {
+        if (isSoftwareGl) {
           camera.position.copy(trans.position);
           controls.target.copy(trans.target);
           trans.active = false;
+        } else {
+          const lambda = 7;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, trans.position.x, lambda, delta);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, trans.position.y, lambda, delta);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, trans.position.z, lambda, delta);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, trans.target.x, lambda, delta);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, trans.target.y, lambda, delta);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, trans.target.z, lambda, delta);
+          if (
+            camera.position.distanceTo(trans.position) < 0.002 &&
+            controls.target.distanceTo(trans.target) < 0.002
+          ) {
+            camera.position.copy(trans.position);
+            controls.target.copy(trans.target);
+            trans.active = false;
+          }
         }
       }
 
@@ -418,6 +478,7 @@ export function CharacterWorkshop() {
             live.poseAnimated ||
             (!isSoftwareGl && live.turntable) ||
             cameraTransitionRef.current.active ||
+            morphTransitionRef.current.active ||
             renderDirty;
           if (needsContinuous) {
             requestRender();
@@ -478,10 +539,53 @@ export function CharacterWorkshop() {
     };
   }, []);
 
-  // Re-trigger render whenever UI state mutates
   useEffect(() => {
     requestRenderRef.current?.();
-  }, [activePart, activeExpression, gazeDirection, activePose, poseAnimated, lightingId, wireframe, showBones, turntable]);
+  }, [
+    activePart,
+    activeExpression,
+    facialControls,
+    gazeDirection,
+    activePose,
+    poseAnimated,
+    lightingId,
+    wireframe,
+    showBones,
+    turntable,
+  ]);
+
+  const handleSelectExpressionPreset = (exprId: EvanExpressionId) => {
+    const targetControls = getExpressionFacialControls(exprId);
+    setActiveExpression(exprId);
+    setFacialControls(targetControls);
+    setIsCustomFacialBlend(false);
+    setGazeDirection(null);
+
+    if (isSoftwareGlRef.current) {
+      morphTransitionRef.current.active = false;
+      Object.assign(morphTransitionRef.current.current, targetControls);
+      Object.assign(morphTransitionRef.current.target, targetControls);
+    } else {
+      Object.assign(morphTransitionRef.current.target, targetControls);
+      morphTransitionRef.current.active = true;
+    }
+    requestRenderRef.current?.();
+  };
+
+  const handleFacialSliderChange = (key: keyof EvanFacialControls, value: number) => {
+    morphTransitionRef.current.active = false;
+    setIsCustomFacialBlend(true);
+    setFacialControls((prev) => {
+      const next = { ...prev, [key]: value };
+      Object.assign(morphTransitionRef.current.current, next);
+      Object.assign(morphTransitionRef.current.target, next);
+      return next;
+    });
+    if (key === 'gazeX') {
+      setGazeDirection(value);
+    }
+    requestRenderRef.current?.();
+  };
 
   const handleSelectCameraAngle = (angleId: CameraAngleId) => {
     setCameraAngle(angleId);
@@ -489,7 +593,7 @@ export function CharacterWorkshop() {
     const preset = CAMERA_PRESETS.find((c) => c.id === angleId) ?? CAMERA_PRESETS[0];
     const angleScale =
       activePart === 'assembled'
-        ? 5.75
+        ? 5.25
         : activePart === 'legs-boots'
           ? 2.75
           : activePart === 'arms-hands'
@@ -511,20 +615,44 @@ export function CharacterWorkshop() {
     requestRenderRef.current?.();
   };
 
+  const handleFocusFace = () => {
+    if (activePart === 'assembled') {
+      _targetCamLook.set(0, 1.48, 0.04);
+      _targetCamPos.set(0.24, 1.56, 0.56);
+    } else {
+      const partMeta = EVAN_PARTS.find((p) => p.id === 'eyes-brows') ?? EVAN_PARTS[2];
+      _targetCamLook.set(...partMeta.cameraTarget);
+      _targetCamPos.set(...partMeta.cameraPosition);
+    }
+    cameraTransitionRef.current.target.copy(_targetCamLook);
+    cameraTransitionRef.current.position.copy(_targetCamPos);
+    cameraTransitionRef.current.active = true;
+    requestRenderRef.current?.();
+  };
+
+  const handleSelectInspectorTab = (tabId: InspectorTab) => {
+    setInspectorTab(tabId);
+    if (tabId === 'expressions' && activePart === 'assembled') {
+      handleFocusFace();
+    } else if (
+      (tabId === 'parts' || tabId === 'poses') &&
+      inspectorTab === 'expressions' &&
+      activePart === 'assembled'
+    ) {
+      const assembledMeta = EVAN_PARTS[0];
+      _targetCamLook.set(...assembledMeta.cameraTarget);
+      _targetCamPos.set(...assembledMeta.cameraPosition);
+      cameraTransitionRef.current.target.copy(_targetCamLook);
+      cameraTransitionRef.current.position.copy(_targetCamPos);
+      cameraTransitionRef.current.active = true;
+      requestRenderRef.current?.();
+    }
+  };
+
   const handleSelectPart = (partId: EvanPartId) => {
     setActivePart(partId);
     const partMeta = EVAN_PARTS.find((p) => p.id === partId);
-    if (
-      partMeta &&
-      (partMeta.id === 'head-shell' ||
-        partMeta.id === 'eyes-brows' ||
-        partMeta.id === 'hood' ||
-        partMeta.id === 'torso-hoodie' ||
-        partMeta.id === 'arms-hands' ||
-        partMeta.id === 'legs-boots' ||
-        partMeta.id === 'backpack-flashlight' ||
-        partMeta.id === 'assembled')
-    ) {
+    if (partMeta) {
       _targetCamLook.set(...partMeta.cameraTarget);
       _targetCamPos.set(...partMeta.cameraPosition);
       cameraTransitionRef.current.target.copy(_targetCamLook);
@@ -534,10 +662,23 @@ export function CharacterWorkshop() {
     }
   };
 
+  const setExportFeedback = (label: string | null) => {
+    if (exportTimerRef.current) {
+      window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = null;
+    }
+    onExportStatusChange?.(label);
+    if (label && label !== 'Exporting GLB...') {
+      exportTimerRef.current = window.setTimeout(() => {
+        onExportStatusChange?.(null);
+      }, 2400);
+    }
+  };
+
   const handleExportGlb = () => {
     const rig = rigRef.current;
     if (!rig) return;
-    setExportStatus('Serializing A-Pose GLB...');
+    setExportFeedback('Exporting GLB...');
     const exporter = new GLTFExporter();
     const targetObj = rig.getExportTarget(activePart);
     const fileLabel =
@@ -567,8 +708,9 @@ export function CharacterWorkshop() {
     };
 
     exportPoseLockRef.current = true;
+    rig.setFacialControls(liveStateRef.current.facialControls);
+    rig.setGazeOverride(liveStateRef.current.gazeDirection);
     rig.applyPose('a-pose', 0, false);
-    // Export skeleton cleanly in canonical standing A-Pose (hips y = 0.820)
     rig.skeletonRig.bones.hips.position.y = 0.820;
     rig.skeletonRig.skeleton.update();
     rig.root.updateMatrixWorld(true);
@@ -587,7 +729,7 @@ export function CharacterWorkshop() {
           anchor.click();
           anchor.remove();
           URL.revokeObjectURL(url);
-          setExportStatus(`Exported ${fileLabel}`);
+          setExportFeedback('Exported GLB');
         } else {
           const json = JSON.stringify(result, null, 2);
           const blob = new Blob([json], { type: 'application/json' });
@@ -599,292 +741,287 @@ export function CharacterWorkshop() {
           anchor.click();
           anchor.remove();
           URL.revokeObjectURL(url);
-          setExportStatus(`Exported ${fileLabel.replace('.glb', '.gltf')}`);
+          setExportFeedback('Exported GLTF');
         }
       },
       (err) => {
         restoreLivePose();
         console.error('GLTFExporter error:', err);
-        setExportStatus('GLB export failed — inspect console for details.');
+        setExportFeedback('Export Failed');
       },
       { binary: true, onlyVisible: true },
     );
   };
 
-  const activePartMeta = EVAN_PARTS.find((p) => p.id === activePart) ?? EVAN_PARTS[1];
+  const exportHandlerRef = useRef(handleExportGlb);
+  exportHandlerRef.current = handleExportGlb;
+
+  useEffect(() => {
+    onRegisterExport?.(() => exportHandlerRef.current());
+    return () => {
+      onRegisterExport?.(null);
+      if (exportTimerRef.current) {
+        window.clearTimeout(exportTimerRef.current);
+      }
+    };
+  }, [onRegisterExport]);
+
+  const activePartMeta = EVAN_PARTS.find((p) => p.id === activePart) ?? EVAN_PARTS[0];
   const activeExprMeta =
     EVAN_EXPRESSIONS.find((e) => e.id === activeExpression) ?? EVAN_EXPRESSIONS[0];
+
+  const toggleFacialGroup = (groupKey: FacialGroupKey) => {
+    setOpenFacialGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+  };
 
   return (
     <section
       aria-label="Evan 3D Character Workshop"
-      className="relative flex-1 w-full h-full min-h-[420px] overflow-hidden bg-[#0b0d10]"
+      className="flex flex-col md:flex-row flex-1 w-full h-full min-h-[420px] overflow-hidden bg-[#0b0d10]"
     >
-      {/* Dedicated WebGL mount container */}
-      <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
+      {/* Full-Height Unobstructed 3D Viewport */}
+      <div className="relative flex-1 min-w-0 min-h-0 h-full">
+        <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Fallback when WebGL is unavailable or lost */}
-      {(webglUnavailable || contextLost) && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#07090c] p-8 text-center">
-          <p className="font-display text-xl font-semibold text-zinc-100">
-            {contextLost ? 'WebGL Context Interrupted' : 'WebGL Viewport Unavailable'}
-          </p>
-          <p className="mt-2 max-w-md text-sm text-zinc-400">
-            {contextLost
-              ? 'Waiting for graphics context recovery to resume rendering Evan’s Head Shell.'
-              : 'Your browser could not initialize a WebGL context for the 3D character workshop.'}
-          </p>
-        </div>
-      )}
-
-      {/* Minimal Top-Left Spec Overlay (No sidebars, no pulsing dots, no backdrop-blur) */}
-      <div className="pointer-events-none absolute top-4 left-4 right-4 z-10 flex flex-wrap items-start justify-between gap-3">
-        <div className="pointer-events-auto max-w-md rounded-xl border border-zinc-800/90 bg-[#0b0d10]/92 px-4 py-3">
-          <p className="text-xs text-zinc-400">
-            Evan Modular Rig <span aria-hidden="true">·</span>{' '}
-            {activePart === 'head-shell'
-              ? 'Module 1A'
-              : activePart === 'eyes-brows'
-                ? 'Module 1B'
-                : activePart === 'hood'
-                  ? 'Module 2A'
-                  : activePart === 'torso-hoodie'
-                    ? 'Module 2B'
-                    : activePart === 'arms-hands'
-                      ? 'Module 2C'
-                      : activePart === 'legs-boots'
-                        ? 'Module 3A'
-                        : activePart === 'backpack-flashlight'
-                          ? 'Module 3B'
-                          : 'Assembled Modules'}{' '}
-            <span aria-hidden="true">·</span> Flat-Shaded Low-Poly
-          </p>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="font-display text-lg font-semibold text-zinc-100">
-              {activePartMeta.label}
-            </h1>
-            <span className="font-mono text-xs text-[#5eead4]">
-              {activePartMeta.status === 'approved'
-                ? 'Approved'
-                : activePartMeta.status === 'in-review'
-                  ? 'In Review'
-                  : 'Queued'}
-            </span>
+        {(webglUnavailable || contextLost) && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#07090c] p-8 text-center">
+            <p className="font-display text-xl font-semibold text-zinc-100">
+              {contextLost ? 'WebGL Context Interrupted' : 'WebGL Viewport Unavailable'}
+            </p>
+            <p className="mt-2 max-w-md text-sm text-zinc-400">
+              {contextLost
+                ? 'Waiting for graphics context recovery to resume rendering.'
+                : 'Your browser could not initialize a WebGL context for the 3D character workshop.'}
+            </p>
           </div>
-          <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{activePartMeta.summary}</p>
-        </div>
+        )}
 
-        <div className="pointer-events-auto hidden sm:flex items-center gap-2 rounded-xl border border-zinc-800/90 bg-[#0b0d10]/92 px-3.5 py-2 text-xs text-zinc-300">
-          <span>Drag to orbit</span>
-          <span aria-hidden="true">·</span>
-          <span>Scroll to zoom</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono text-zinc-400">H toggles controls</span>
-        </div>
+        {panelCollapsed && (
+          <button
+            type="button"
+            onClick={() => setPanelCollapsed(false)}
+            aria-expanded={false}
+            title="Show controls (H)"
+            className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-zinc-800/90 bg-[#0b0d10]/90 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#2dd4bf] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <PanelRightOpen className="h-3.5 w-3.5 text-[#2dd4bf]" aria-hidden="true" />
+            Controls
+          </button>
+        )}
       </div>
 
-      {/* Collapsible Bottom Control Dock */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center px-4">
-        <button
-          type="button"
-          onClick={() => setDockCollapsed((prev) => !prev)}
-          aria-expanded={!dockCollapsed}
-          className="pointer-events-auto mb-2 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/90 bg-[#0b0d10]/95 px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#2dd4bf] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+      {/* Slim Collapsible Right Inspector */}
+      {!panelCollapsed && (
+        <aside
+          aria-label="Character controls"
+          className="w-full md:w-[320px] shrink-0 border-t md:border-t-0 md:border-l border-zinc-800/80 bg-[#0b0d10] flex flex-col max-h-[46vh] md:max-h-none"
         >
-          {dockCollapsed ? (
-            <>
-              <ChevronUp className="h-3.5 w-3.5 text-[#2dd4bf]" aria-hidden="true" />
-              Show Controls
-            </>
-          ) : (
-            <>
-              <ChevronDown className="h-3.5 w-3.5 text-[#2dd4bf]" aria-hidden="true" />
-              Hide Controls
-            </>
-          )}
-        </button>
-
-        {!dockCollapsed && (
-          <div className="pointer-events-auto w-full max-w-[940px] rounded-2xl border border-zinc-800/95 bg-[#0b0d10]/95 p-3.5 shadow-2xl">
-            {/* Dock Section Tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2.5">
-              <div
-                role="tablist"
-                aria-label="Character workshop tool groups"
-                className="flex flex-wrap items-center gap-1"
-              >
-                {(
-                  [
-                    { id: 'parts', label: 'Parts (7)', icon: Layers },
-                    { id: 'expressions', label: 'Expression Queue', icon: Sparkles },
-                    { id: 'poses', label: 'Poses', icon: Sliders },
-                    { id: 'look', label: 'Camera & Look', icon: Sun },
-                    { id: 'export', label: 'Export GLB', icon: Download },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = dockTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setDockTab(tab.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-[#2dd4bf] text-[#050505]'
-                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowBones((prev) => !prev)}
-                  aria-pressed={showBones}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    showBones
-                      ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                      : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
-                  }`}
-                >
-                  Bones
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWireframe((prev) => !prev)}
-                  aria-pressed={wireframe}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    wireframe
-                      ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                      : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
-                  }`}
-                >
-                  Wireframe
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTurntable((prev) => !prev)}
-                  aria-pressed={turntable}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    turntable
-                      ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                      : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
-                  }`}
-                >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Turntable
-                </button>
-              </div>
+          {/* Inspector Tool Tabs & Collapse */}
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 px-3 py-2.5">
+            <div
+              role="tablist"
+              aria-label="Character workshop tool groups"
+              className="flex items-center gap-1"
+            >
+              {(
+                [
+                  { id: 'parts', label: 'Parts' },
+                  { id: 'expressions', label: 'Face' },
+                  { id: 'poses', label: 'Poses' },
+                  { id: 'look', label: 'View' },
+                ] as const
+              ).map((tab) => {
+                const active = inspectorTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSelectInspectorTab(tab.id)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#2dd4bf] text-[#050505]'
+                        : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Active Tab Body */}
-            <div className="pt-3">
-              {dockTab === 'parts' && (
-                <div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EVAN_PARTS.map((part) => {
-                      const isSelected = activePart === part.id;
-                      const isQueued = part.status === 'queued';
-                      return (
-                        <button
-                          key={part.id}
-                          type="button"
-                          onClick={() => handleSelectPart(part.id)}
-                          aria-pressed={isSelected}
-                          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            isSelected
-                              ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
-                              : isQueued
-                                ? 'border-zinc-800/70 bg-[#080a0d] text-zinc-500 hover:text-zinc-300'
-                                : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span>{part.shortLabel}</span>
-                          <span className="font-mono text-[10px]">
-                            {part.status === 'approved'
-                              ? 'APPROVED'
-                              : part.status === 'in-review'
-                                ? 'IN REVIEW'
-                                : 'QUEUED'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2.5 text-xs text-zinc-400">
-                    {activePartMeta.status === 'queued'
-                      ? `${activePartMeta.label} is queued next — finish approving Eyes & Brows expressions before moving to this module.`
-                      : activePartMeta.summary}
-                  </p>
+            <button
+              type="button"
+              onClick={() => setPanelCollapsed(true)}
+              aria-expanded={true}
+              aria-label="Hide controls"
+              title="Hide controls (H)"
+              className="rounded-md p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors cursor-pointer shrink-0"
+            >
+              <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Quick Viewport Toggles */}
+          <div className="flex items-center gap-1.5 border-b border-zinc-800/80 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setShowBones((prev) => !prev)}
+              aria-pressed={showBones}
+              className={`flex-1 rounded-md border py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                showBones
+                  ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
+                  : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
+              }`}
+            >
+              Bones
+            </button>
+            <button
+              type="button"
+              onClick={() => setWireframe((prev) => !prev)}
+              aria-pressed={wireframe}
+              className={`flex-1 rounded-md border py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                wireframe
+                  ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
+                  : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
+              }`}
+            >
+              Wireframe
+            </button>
+            <button
+              type="button"
+              onClick={() => setTurntable((prev) => !prev)}
+              aria-pressed={turntable}
+              className={`flex-1 inline-flex items-center justify-center gap-1 rounded-md border py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                turntable
+                  ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
+                  : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
+              }`}
+            >
+              <RotateCw className="h-3 w-3" aria-hidden="true" />
+              Orbit
+            </button>
+          </div>
+
+          {/* Scrollable Tab Body */}
+          <div className="flex-1 overflow-y-auto px-3 py-3">
+            {inspectorTab === 'parts' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {EVAN_PARTS.map((part) => {
+                    const isSelected = activePart === part.id;
+                    return (
+                      <button
+                        key={part.id}
+                        type="button"
+                        onClick={() => handleSelectPart(part.id)}
+                        aria-pressed={isSelected}
+                        className={`rounded-md border px-2.5 py-2 text-left text-xs font-medium transition-colors truncate cursor-pointer ${
+                          isSelected
+                            ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
+                            : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
+                        }`}
+                      >
+                        {part.shortLabel}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+                <p className="border-t border-zinc-800/80 pt-3 text-xs text-zinc-400 leading-relaxed">
+                  {activePartMeta.summary}
+                </p>
+              </div>
+            )}
 
-              {dockTab === 'expressions' && (
-                <div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EVAN_EXPRESSIONS.map((expr) => {
-                      const isSelected = activeExpression === expr.id;
-                      const isQueued = expr.status === 'queued';
-                      return (
-                        <button
-                          key={expr.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveExpression(expr.id);
-                            setGazeDirection(null);
-                          }}
-                          aria-pressed={isSelected}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            isSelected
-                              ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
-                              : isQueued
-                                ? 'border-zinc-800/70 bg-[#080a0d] text-zinc-500 hover:text-zinc-300'
-                                : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-mono text-[11px] tabular-nums">
-                            0{expr.index}
-                          </span>
-                          <span>{expr.label}</span>
-                          {expr.status !== 'queued' && (
-                            <span className="font-mono text-[10px] text-[#5eead4]">
-                              {expr.status === 'approved' ? 'APPROVED' : 'IN REVIEW'}
-                            </span>
-                          )}
-                        </button>
+            {inspectorTab === 'expressions' && (
+              <div className="space-y-3">
+                {/* 8 Expression Presets */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  {EVAN_EXPRESSIONS.map((expr) => {
+                    const isSelected = activeExpression === expr.id && !isCustomFacialBlend;
+                    return (
+                      <button
+                        key={expr.id}
+                        type="button"
+                        onClick={() => handleSelectExpressionPreset(expr.id)}
+                        aria-pressed={isSelected}
+                        className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs font-medium transition-colors min-w-0 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
+                            : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
+                        }`}
+                      >
+                        <span className="font-mono text-[10px] tabular-nums text-zinc-400 shrink-0">
+                          0{expr.index}
+                        </span>
+                        <span className="truncate">{expr.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Utility & Framing Actions */}
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-zinc-800/80 pt-2.5">
+                  <button
+                    type="button"
+                    onClick={handleFocusFace}
+                    className="rounded-md border border-zinc-800 bg-[#12151a] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-[#2dd4bf] whitespace-nowrap cursor-pointer"
+                  >
+                    Focus Face
+                  </button>
+                  {activePart === 'assembled' && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPart('assembled')}
+                      className="rounded-md border border-zinc-800 bg-[#12151a] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-[#2dd4bf] whitespace-nowrap cursor-pointer"
+                    >
+                      Full Body
+                    </button>
+                  )}
+                  {isCustomFacialBlend && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectExpressionPreset(activeExpression)}
+                      className="rounded-md border border-zinc-700 bg-[#12151a] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[#2dd4bf] whitespace-nowrap cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      morphTransitionRef.current.active = false;
+                      setIsCustomFacialBlend(activeExpression !== 'weary-neutral');
+                      setGazeDirection(null);
+                      setFacialControls({ ...EVAN_NEUTRAL_FACIAL_CONTROLS });
+                      Object.assign(
+                        morphTransitionRef.current.current,
+                        EVAN_NEUTRAL_FACIAL_CONTROLS,
                       );
-                    })}
-                  </div>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-zinc-400">
-                      <span className="font-mono text-[#5eead4] mr-2">
-                        {activeExprMeta.status === 'approved'
-                          ? 'APPROVED'
-                          : activeExprMeta.status === 'in-review'
-                            ? 'IN REVIEW'
-                            : 'QUEUED'}
-                      </span>
-                      {activeExprMeta.status === 'queued'
-                        ? `${activeExprMeta.notes} (Previewing 01. Weary Neutral baseline until sculpted.)`
-                        : activeExprMeta.notes}
-                    </p>
+                      Object.assign(
+                        morphTransitionRef.current.target,
+                        EVAN_NEUTRAL_FACIAL_CONTROLS,
+                      );
+                      requestRenderRef.current?.();
+                    }}
+                    className="rounded-md border border-zinc-800 bg-[#12151a] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-700 whitespace-nowrap cursor-pointer"
+                  >
+                    Neutral 0
+                  </button>
+                </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] text-zinc-400 mr-1">Gaze (L/R)</span>
+                {/* Horizontal Gaze Control */}
+                <div className="border-t border-zinc-800/80 pt-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-zinc-300">Gaze (L/R)</span>
+                    <div className="flex items-center gap-1">
                       {(
                         [
                           { label: 'Auto', val: null },
-                          { label: 'Left', val: -1 },
-                          { label: 'Center', val: 0 },
-                          { label: 'Right', val: 1 },
+                          { label: 'L', val: -1 },
+                          { label: 'C', val: 0 },
+                          { label: 'R', val: 1 },
                         ] as const
                       ).map((preset) => {
                         const active =
@@ -895,9 +1032,16 @@ export function CharacterWorkshop() {
                           <button
                             key={preset.label}
                             type="button"
-                            onClick={() => setGazeDirection(preset.val)}
+                            onClick={() => {
+                              setGazeDirection(preset.val);
+                              if (preset.val !== null) {
+                                handleFacialSliderChange('gazeX', preset.val);
+                              } else {
+                                requestRenderRef.current?.();
+                              }
+                            }}
                             aria-pressed={active}
-                            className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
                               active
                                 ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
                                 : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
@@ -907,80 +1051,177 @@ export function CharacterWorkshop() {
                           </button>
                         );
                       })}
-                      <input
-                        type="range"
-                        aria-label="Eye horizontal gaze direction from left to right"
-                        min={-1}
-                        max={1}
-                        step={0.05}
-                        value={
-                          gazeDirection !== null
-                            ? gazeDirection
-                            : activeExpression === 'guarded-side-eye'
-                              ? 1
-                              : activeExpression === 'tense-hesitation'
-                                ? -0.62
-                                : activeExpression === 'quiet-dread'
-                                  ? -0.35
-                                  : activeExpression === 'frozen-unease'
-                                    ? -0.45
-                                    : 0
-                        }
-                        onChange={(e) => setGazeDirection(parseFloat(e.target.value))}
-                        className="w-24 accent-[#2dd4bf] cursor-pointer ml-1"
-                      />
                     </div>
                   </div>
+                  <input
+                    type="range"
+                    aria-label="Eye horizontal gaze direction from left to right"
+                    min={-1}
+                    max={1}
+                    step={0.05}
+                    value={gazeDirection !== null ? gazeDirection : facialControls.gazeX}
+                    onChange={(e) =>
+                      handleFacialSliderChange('gazeX', parseFloat(e.target.value))
+                    }
+                    className="w-full accent-[#2dd4bf] cursor-pointer h-1.5"
+                  />
                 </div>
-              )}
 
-              {dockTab === 'poses' && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {EVAN_POSES.map((pose) => {
-                      const isSelected = activePose === pose.id;
-                      return (
+                {/* Collapsible Facial BlendShape Accordions */}
+                <div className="space-y-1">
+                  {(
+                    [
+                      {
+                        groupKey: 'eyes' as const,
+                        title: 'Eyes & Lids',
+                        items: [
+                          { key: 'eyeWide', label: 'Eye Open', min: 0, max: 1 },
+                          { key: 'eyeSquint', label: 'Squint', min: 0, max: 1 },
+                          { key: 'lidDroop', label: 'Lid Droop', min: 0, max: 1 },
+                          { key: 'gazeY', label: 'Gaze (D/U)', min: -1, max: 1 },
+                        ],
+                      },
+                      {
+                        groupKey: 'brows' as const,
+                        title: 'Brows',
+                        items: [
+                          { key: 'browInnerUp', label: 'Inner Dread', min: 0, max: 1 },
+                          { key: 'browFurrow', label: 'Furrow', min: 0, max: 1 },
+                          { key: 'browLower', label: 'Brow Lower', min: 0, max: 1 },
+                          { key: 'browAsymmetry', label: 'Brow Skew', min: -1, max: 1 },
+                        ],
+                      },
+                      {
+                        groupKey: 'mouth' as const,
+                        title: 'Mouth & Jaw',
+                        items: [
+                          { key: 'mouthOpen', label: 'Mouth Open', min: 0, max: 1 },
+                          { key: 'mouthFrown', label: 'Mouth Frown', min: 0, max: 1 },
+                          { key: 'mouthPress', label: 'Lip Press', min: 0, max: 1 },
+                        ],
+                      },
+                    ] as const
+                  ).map((section) => {
+                    const isOpen = openFacialGroups[section.groupKey];
+                    return (
+                      <div
+                        key={section.groupKey}
+                        className="border-t border-zinc-800/80 pt-2"
+                      >
                         <button
-                          key={pose.id}
                           type="button"
-                          onClick={() => setActivePose(pose.id)}
-                          aria-pressed={isSelected}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            isSelected
-                              ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
-                              : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
-                          }`}
+                          aria-expanded={isOpen}
+                          onClick={() => toggleFacialGroup(section.groupKey)}
+                          className="flex w-full items-center justify-between py-1 text-xs font-medium text-zinc-200 hover:text-white transition-colors cursor-pointer"
                         >
-                          {pose.label}
+                          <span>{section.title}</span>
+                          {isOpen ? (
+                            <ChevronDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                          )}
                         </button>
-                      );
-                    })}
-                  </div>
+
+                        {isOpen && (
+                          <div className="mt-1.5 space-y-1.5 pb-1">
+                            {section.items.map((slider) => {
+                              const val = facialControls[slider.key];
+                              return (
+                                <label
+                                  key={slider.key}
+                                  className="flex items-center justify-between gap-2 text-[11px] text-zinc-300"
+                                >
+                                  <span className="w-20 shrink-0 truncate">{slider.label}</span>
+                                  <input
+                                    type="range"
+                                    aria-label={`Facial blendshape ${slider.label}`}
+                                    min={slider.min}
+                                    max={slider.max}
+                                    step={0.02}
+                                    value={val}
+                                    onChange={(e) =>
+                                      handleFacialSliderChange(
+                                        slider.key,
+                                        parseFloat(e.target.value),
+                                      )
+                                    }
+                                    className="flex-1 min-w-0 accent-[#2dd4bf] cursor-pointer h-1.5"
+                                  />
+                                  <span className="w-9 text-right font-mono text-[10px] tabular-nums text-zinc-400 shrink-0">
+                                    {val.toFixed(2)}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {!isCustomFacialBlend && (
+                  <p className="border-t border-zinc-800/80 pt-2.5 text-[11px] text-zinc-400 leading-relaxed">
+                    {activeExprMeta.notes.replace(/^Approved(?:\s+baseline)?:\s*/i, '')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {inspectorTab === 'poses' && (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  {EVAN_POSES.map((pose) => {
+                    const isSelected = activePose === pose.id;
+                    return (
+                      <button
+                        key={pose.id}
+                        type="button"
+                        onClick={() => setActivePose(pose.id)}
+                        aria-pressed={isSelected}
+                        className={`w-full rounded-md border px-3 py-2 text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
+                            : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
+                        }`}
+                      >
+                        <p className="text-xs font-medium">{pose.label}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-400 leading-snug">
+                          {pose.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="border-t border-zinc-800/80 pt-3">
                   <button
                     type="button"
                     onClick={() => setPoseAnimated((prev) => !prev)}
                     aria-pressed={poseAnimated}
-                    className="rounded-lg border border-zinc-800 bg-[#12151a] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#2dd4bf] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="w-full rounded-md border border-zinc-800 bg-[#12151a] px-3 py-2 text-xs font-medium text-zinc-200 hover:border-[#2dd4bf] transition-colors cursor-pointer"
                   >
                     {poseAnimated ? 'Pause Motion' : 'Resume Motion'}
                   </button>
                 </div>
-              )}
+              </div>
+            )}
 
-              {dockTab === 'look' && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 text-xs text-zinc-400 mr-1">
-                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                      Angle:
-                    </span>
+            {inspectorTab === 'look' && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300">
+                    <Camera className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                    Camera Angle
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
                     {CAMERA_PRESETS.map((cam) => (
                       <button
                         key={cam.id}
                         type="button"
                         onClick={() => handleSelectCameraAngle(cam.id)}
                         aria-pressed={cameraAngle === cam.id}
-                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`rounded-md border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                           cameraAngle === cam.id
                             ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
                             : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
@@ -990,16 +1231,18 @@ export function CharacterWorkshop() {
                       </button>
                     ))}
                   </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-zinc-400 mr-1">Lighting:</span>
+                <div className="border-t border-zinc-800/80 pt-3 space-y-2">
+                  <p className="text-xs font-medium text-zinc-300">Lighting</p>
+                  <div className="space-y-1.5">
                     {LIGHTING_PRESETS.map((light) => (
                       <button
                         key={light.id}
                         type="button"
                         onClick={() => setLightingId(light.id)}
                         aria-pressed={lightingId === light.id}
-                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`w-full rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
                           lightingId === light.id
                             ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-zinc-100'
                             : 'border-zinc-800 bg-[#12151a] text-zinc-300 hover:border-zinc-700'
@@ -1010,34 +1253,11 @@ export function CharacterWorkshop() {
                     ))}
                   </div>
                 </div>
-              )}
-
-              {dockTab === 'export' && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-zinc-300">
-                    Exports Evan automatically in a 45° <strong className="text-zinc-100">A-Pose (Bind)</strong>{' '}
-                    as a standard binary <span className="font-mono">.glb</span> with weighted{' '}
-                    <span className="font-mono">SkinnedMesh</span> skinning, 63-bone skeleton, and flat-shaded PBR materials.
-                  </p>
-                  <div className="flex items-center gap-3">
-                    {exportStatus && (
-                      <span className="font-mono text-xs text-[#5eead4]">{exportStatus}</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleExportGlb}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#2dd4bf] px-4 py-2 text-xs font-semibold text-[#050505] hover:bg-[#5eead4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      Download GLB
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </aside>
+      )}
     </section>
   );
 }
