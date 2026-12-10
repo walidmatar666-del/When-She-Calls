@@ -323,7 +323,7 @@ export function createEvanSkeleton(): EvanSkeletonRig {
   }) => {
     const t = animated ? elapsedSec : 0;
     hips.position.set(0, pelvisY - 0.555, 0);
-    if (pose === 'walk') {
+    if (pose === 'walk' || pose === 'pockets-walk') {
       const stride = t * EVAN_WALK_STRIDE_SPEED;
       hips.rotation.set(0, -Math.sin(stride) * 0.035, Math.sin(stride) * 0.015);
     } else {
@@ -347,7 +347,7 @@ export function createEvanSkeleton(): EvanSkeletonRig {
       neckTy = breath * 0.002;
       neckRx = 0.05 + breath * 0.015;
       neckRy = Math.sin(t * 0.55) * 0.03;
-    } else if (pose === 'walk') {
+    } else if (pose === 'walk' || pose === 'pockets-walk') {
       const stride = t * EVAN_WALK_STRIDE_SPEED;
       // Pelvis already dips at double-support & rises at mid-stance; add subtle weary chest settle
       const settle = Math.cos(stride * 2) * 0.003;
@@ -383,7 +383,7 @@ export function createEvanSkeleton(): EvanSkeletonRig {
     // 2. Arms & Fingers
     leftArm.shoulder.rotation.set(0, 0, 0);
     rightArm.shoulder.rotation.set(0, 0, 0);
-    if (pose === 'pockets') {
+    if (pose === 'pockets' || pose === 'pockets-walk') {
       const breath = Math.sin(t * 1.4);
       leftArm.upperArm.rotation.set(0.24 + breath * 0.012, 0.08, 0.20);
       leftArm.forearm.rotation.set(-1.44 - breath * 0.01, 0, -0.72);
@@ -446,7 +446,7 @@ export function createEvanSkeleton(): EvanSkeletonRig {
       rightLeg.upperLeg.rotation.set(0, -0.04, -0.05);
       rightLeg.lowerLeg.rotation.set(0, 0, 0);
       rightLeg.foot.rotation.set(0, 0, 0.05);
-    } else if (pose === 'walk') {
+    } else if (pose === 'walk' || pose === 'pockets-walk') {
       const walk = computeEvanWalkKinematics(elapsedSec, animated);
 
       leftLeg.upperLeg.rotation.set(walk.left.hipRx, 0.02, 0.02);

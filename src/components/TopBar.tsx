@@ -46,6 +46,19 @@ export function TopBar({
             <button
               type="button"
               role="tab"
+              aria-selected={workspaceTab === 'film'}
+              onClick={() => onSelectWorkspaceTab('film')}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2dd4bf] ${
+                workspaceTab === 'film'
+                  ? 'bg-[#2dd4bf] text-[#050505]'
+                  : 'text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              Film Player
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={workspaceTab === 'character'}
               onClick={() => onSelectWorkspaceTab('character')}
               className={`rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2dd4bf] ${

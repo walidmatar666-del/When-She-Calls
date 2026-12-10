@@ -534,7 +534,7 @@ export function createEvanArmsHands(): EvanArmsHandsRig {
     applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => {
       const t = animated ? elapsedSec : 0;
 
-      if (pose === 'pockets') {
+      if (pose === 'pockets' || pose === 'pockets-walk') {
         const breath = Math.sin(t * 1.4);
         // Elbows sweep subtly back & out; forearms bend forward & inward into kangaroo pocket slits
         leftArm.shoulderPivot.rotation.set(0.24 + breath * 0.012, 0.08, 0.20);

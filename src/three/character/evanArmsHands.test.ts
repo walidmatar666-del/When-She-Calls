@@ -183,3 +183,42 @@ test('Arms & Hands: a-pose (Bind) keeps spine plumb, abducts arms ~45deg symmetr
     rig.dispose();
   }
 });
+
+test('Arms & Hands: pockets-walk pose keeps wrists tucked inside pockets while legs stride', () => {
+  const rig = createEvanCharacterRig();
+  try {
+    const leftMesh = rig.root.getObjectByName('Evan_LeftArmHand_Skinned') as THREE.SkinnedMesh;
+    const rightMesh = rig.root.getObjectByName('Evan_RightArmHand_Skinned') as THREE.SkinnedMesh;
+    const chestBone = rig.skeletonRig.bones.chest;
+    const invChest = new THREE.Matrix4();
+    const lw = new THREE.Vector3();
+    const rw = new THREE.Vector3();
+
+    for (const t of [0, 0.45, 0.9, 1.35]) {
+      rig.applyPose('pockets-walk', t, true);
+      rig.root.updateMatrixWorld(true);
+      rig.skeleton.update();
+
+      invChest.copy(chestBone.matrixWorld).invert();
+      rig.skeletonRig.bones.leftHand.getWorldPosition(lw).applyMatrix4(invChest);
+      rig.skeletonRig.bones.rightHand.getWorldPosition(rw).applyMatrix4(invChest);
+      lw.y -= 0.135;
+      rw.y -= 0.135;
+
+      assert.ok(Math.abs(lw.x + rw.x) < 0.002, `Expected symmetric wrist X, got ${lw.x} vs ${rw.x}`);
+      assert.ok(lw.x >= 0.095 && lw.x <= 0.132, `Left wrist X (${lw.x}) must remain in pocket slit`);
+      assert.ok(lw.y >= -0.460 && lw.y <= -0.390, `Left wrist Y (${lw.y}) must remain in pocket slit`);
+      assert.ok(lw.z >= 0.082 && lw.z <= 0.118, `Left wrist Z (${lw.z}) must remain in pocket slit`);
+    }
+
+    rig.applyPose('pockets-walk', Math.PI / (2 * 3.5), true);
+    rig.root.updateMatrixWorld(true);
+    assert.ok(
+      Math.abs(rig.skeletonRig.bones.leftUpperLeg.rotation.x) > 0.2,
+      'pockets-walk must articulate upper leg stride',
+    );
+    assert.ok(leftMesh.isSkinnedMesh && rightMesh.isSkinnedMesh);
+  } finally {
+    rig.dispose();
+  }
+});

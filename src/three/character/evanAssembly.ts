@@ -55,6 +55,7 @@ export interface EvanCharacterRig {
   setFacialControls: (controls: EvanFacialControls) => void;
   setGazeOverride: (gazeX: number | null) => void;
   setWireframe: (enabled: boolean) => void;
+  setOpacity: (opacity: number) => void;
   applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => void;
   getExportTarget: (partId: EvanPartId) => THREE.Object3D;
   dispose: () => void;
@@ -195,6 +196,35 @@ export function createEvanCharacterRig(): EvanCharacterRig {
   syncFlashlightMount(currentPose);
   syncSkeletonNow();
 
+  interface MaterialOpacityState {
+    material: THREE.Material;
+    baseTransparent: boolean;
+    baseOpacity: number;
+    baseDepthWrite: boolean;
+  }
+  interface MeshShadowState {
+    mesh: THREE.Mesh;
+    baseCastShadow: boolean;
+  }
+  const seenMaterials = new Set<THREE.Material>();
+  const materialStates: MaterialOpacityState[] = [];
+  const meshShadowStates: MeshShadowState[] = [];
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    meshShadowStates.push({ mesh: obj, baseCastShadow: obj.castShadow });
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat || seenMaterials.has(mat)) continue;
+      seenMaterials.add(mat);
+      materialStates.push({
+        material: mat,
+        baseTransparent: mat.transparent,
+        baseOpacity: mat.opacity,
+        baseDepthWrite: mat.depthWrite,
+      });
+    }
+  });
+
   return {
     root,
     pelvisPivot,
@@ -270,6 +300,26 @@ export function createEvanCharacterRig(): EvanCharacterRig {
       legsBoots.setWireframe(enabled);
       backpackFlashlight.setWireframe(enabled);
     },
+    setOpacity: (opacity: number) => {
+      const clamped = Math.max(0, Math.min(1, opacity));
+      const allowShadow = clamped >= 0.85;
+      for (const shadowEntry of meshShadowStates) {
+        shadowEntry.mesh.castShadow = allowShadow ? shadowEntry.baseCastShadow : false;
+      }
+      if (clamped >= 0.999) {
+        for (const entry of materialStates) {
+          entry.material.transparent = entry.baseTransparent;
+          entry.material.opacity = entry.baseOpacity;
+          entry.material.depthWrite = entry.baseDepthWrite;
+        }
+        return;
+      }
+      for (const entry of materialStates) {
+        entry.material.transparent = true;
+        entry.material.opacity = entry.baseOpacity * clamped;
+        entry.material.depthWrite = entry.baseDepthWrite;
+      }
+    },
     applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => {
       currentPose = pose;
       lastElapsedSec = elapsedSec;
@@ -283,7 +333,7 @@ export function createEvanCharacterRig(): EvanCharacterRig {
         torsoPivot.rotation.set(0.03 + breath * 0.008, 0, 0);
         neckPivot.position.set(0, breath * 0.002, 0);
         neckPivot.rotation.set(0.05 + breath * 0.015, Math.sin(t * 0.55) * 0.03, 0);
-      } else if (pose === 'walk') {
+      } else if (pose === 'walk' || pose === 'pockets-walk') {
         const stride = t * EVAN_WALK_STRIDE_SPEED;
         const settle = Math.cos(stride * 2) * 0.003;
         torsoPivot.position.set(0, settle, 0);

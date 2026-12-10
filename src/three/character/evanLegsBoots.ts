@@ -573,7 +573,7 @@ export function createEvanLegsBoots(): EvanLegsBootsRig {
         return 0;
       }
 
-      if (pose === 'walk') {
+      if (pose === 'walk' || pose === 'pockets-walk') {
         const walk = computeEvanWalkKinematics(elapsedSec, animated);
 
         leftLeg.hipPivot.rotation.set(walk.left.hipRx, 0.02, 0.02);

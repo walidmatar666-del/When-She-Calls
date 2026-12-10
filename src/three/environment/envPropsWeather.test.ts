@@ -75,7 +75,11 @@ test('Step 4 Props & Weather: renders sheltered diagonal rain, creeping mist, an
 
     assert.ok(rain instanceof THREE.InstancedMesh);
     assert.ok(rain.count >= 800);
-    assert.ok(mist.children.length >= 6);
+    assert.ok(mist.children.length >= 16);
+    assert.ok(
+      mist.children.some((c) => c.position.y >= 1.4 && c.position.z >= -2.5),
+      'Northern mist wall should include elevated cards above 1.4m to conceal Evan',
+    );
     assert.ok(ripples instanceof THREE.InstancedMesh);
     assert.ok(ripples.count >= 20);
 

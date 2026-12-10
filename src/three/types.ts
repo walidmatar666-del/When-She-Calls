@@ -1,4 +1,4 @@
-export type WorkspaceTab = 'bible' | 'character' | 'environment';
+export type WorkspaceTab = 'film' | 'character' | 'environment' | 'bible';
 
 export type EvanPartId =
   | 'assembled'
@@ -40,7 +40,7 @@ export interface EvanExpressionMeta {
   notes: string;
 }
 
-export type EvanPoseId = 'pockets' | 'walk' | 'flashlight-draw' | 'a-pose';
+export type EvanPoseId = 'pockets' | 'pockets-walk' | 'walk' | 'flashlight-draw' | 'a-pose';
 export type LightingPresetId = 'turnaround' | 'amber-street' | 'teal-subway';
 export type CameraAngleId = 'three-quarter' | 'front' | 'side' | 'back';
 
@@ -347,6 +347,11 @@ export const EVAN_POSES: PosePreset[] = [
     id: 'pockets',
     label: 'Hands in Pockets',
     description: 'Weary forward neck posture with subtle slow breathing cadence.',
+  },
+  {
+    id: 'pockets-walk',
+    label: 'Pockets Walk',
+    description: 'Steady street stride with both hands buried inside the hoodie pocket.',
   },
   {
     id: 'walk',

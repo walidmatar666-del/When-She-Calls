@@ -15,10 +15,11 @@ import { ShotTimeline } from './components/ShotTimeline';
 import { ReferenceLightbox } from './components/ReferenceLightbox';
 import { CharacterWorkshop } from './components/CharacterWorkshop';
 import { EnvironmentWorkshop } from './components/EnvironmentWorkshop';
+import { FilmPlayer } from './components/FilmPlayer';
 import { WorkspaceTab } from './three/types';
 
 export default function App() {
-  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('environment');
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('film');
   const [selectedShotId, setSelectedShotId] = useState<number>(1);
   const [lightboxSheet, setLightboxSheet] = useState<ReferenceSheet | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -68,7 +69,16 @@ export default function App() {
         onNavigateSection={handleNavigateSection}
       />
 
-      {workspaceTab === 'character' ? (
+      {workspaceTab === 'film' ? (
+        <main className="flex-1 min-h-0 flex flex-col">
+          <FilmPlayer
+            onRegisterExport={(fn) => {
+              exportGlbRef.current = fn;
+            }}
+            onExportStatusChange={setExportLabel}
+          />
+        </main>
+      ) : workspaceTab === 'character' ? (
         <main className="flex-1 min-h-0 flex flex-col">
           <CharacterWorkshop
             onRegisterExport={(fn) => {

@@ -32,7 +32,7 @@ const _rippleColor = new THREE.Color();
  *           weathered NYC cast-iron fire hydrant on West curb, and 4 glossy trash bag mounds
  * - Small: Hero & receding amber streetlamp lantern glass + real decay=2 PointLight pools,
  *          960 instanced diagonal rain streaks with subway soffit shelter guard,
- *          8 creeping ground mist layers, and 27 animated concentric puddle ripple rings
+ *          18 creeping ground mist layers, and 27 animated concentric puddle ripple rings
  */
 export function createEnvPropsWeather(): EnvPropsWeatherRig {
   const group = new THREE.Group();
@@ -202,7 +202,8 @@ export function createEnvPropsWeather(): EnvPropsWeatherRig {
     mesh.name = `Env_GroundMistCard_${i}`;
     mesh.scale.set(spec.width, 1, spec.depth);
     mesh.position.set(spec.baseX, spec.baseY, spec.baseZ);
-    mesh.rotation.set(spec.tiltX, spec.rotY, 0);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.set(-spec.tiltX, spec.rotY, 0);
     mesh.renderOrder = 4;
     mistGroup.add(mesh);
     mistEntries.push({ mesh, mat, spec });

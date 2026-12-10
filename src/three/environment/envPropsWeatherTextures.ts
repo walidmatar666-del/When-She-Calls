@@ -192,7 +192,7 @@ export function createEnvPropsWeatherTextures(): EnvPropsWeatherTexturePack {
     }
   }
 
-  // 4. Feathered Radial Creeping Ground Mist Texture (256x256 RGBA)
+  // 4. Feathered Radial Creeping Ground Mist Texture (256x256 RGBA, curled vapor wisps)
   const mistSize = 256;
   const mistData = new Uint8Array(mistSize * mistSize * 4);
 
@@ -203,15 +203,31 @@ export function createEnvPropsWeatherTextures(): EnvPropsWeatherTexturePack {
       const u = x / mistSize;
       const nx = u * 2 - 1;
       const dist = Math.hypot(nx, ny);
-      const radial = Math.max(0, 1 - dist);
+      const radial = Math.max(0, Math.min(1, (0.97 - dist) / 0.97));
       const smoothFalloff = radial * radial * (3 - 2 * radial);
-      const wisp = fbmPeriodic(u, v, 4, 4, 151);
-      const alpha = clampByte(smoothFalloff * (0.48 + wisp * 0.58) * 255);
+      const warpU = fbmPeriodic(u, v, 3, 3, 137);
+      const warpV = fbmPeriodic(u + 0.37, v + 0.19, 3, 3, 149);
+      const wispBroad = fbmPeriodic(
+        u + (warpU - 0.5) * 0.28,
+        v + (warpV - 0.5) * 0.28,
+        3,
+        4,
+        151,
+      );
+      const wispFine = fbmPeriodic(
+        u * 1.4 - warpV * 0.22,
+        v * 1.4 + warpU * 0.22,
+        6,
+        3,
+        173,
+      );
+      const tendril = Math.min(1, Math.max(0, wispBroad * 0.72 + wispFine * 0.42 - 0.14));
+      const alpha = clampByte(smoothFalloff * (0.34 + tendril * 0.82) * 255);
 
       const idx = (y * mistSize + x) * 4;
-      mistData[idx] = 198;
-      mistData[idx + 1] = 216;
-      mistData[idx + 2] = 228;
+      mistData[idx] = 204;
+      mistData[idx + 1] = 220;
+      mistData[idx + 2] = 232;
       mistData[idx + 3] = alpha;
     }
   }
