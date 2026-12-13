@@ -1,5 +1,7 @@
 export type ShotAct = 'all' | 'street' | 'first-call' | 'descent';
 export type DeckPass = 'original' | 'dof';
+export type FilmCutVersion = 'original' | 'beat-timed';
+export const DEFAULT_CUT_VERSION: FilmCutVersion = 'original';
 
 export interface ShotVariant {
   id: string;
@@ -139,9 +141,9 @@ export const SHOTS: ShotEntry[] = [
     act: 'street',
     actLabel: 'Street Walk',
     startSec: 12,
-    endSec: 21,
-    timecode: '0:12 – 0:21',
-    durationSec: 9,
+    endSec: 18,
+    timecode: '0:12 – 0:18',
+    durationSec: 6,
     cameraFraming: 'Worm’s-Eye Medium-Wide',
     cameraMove: 'Low ground-level hold inches above the wet puddle and cracked curb, tilting slightly up',
     action:
@@ -160,9 +162,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Foreshortened Step Over Lens',
     act: 'street',
     actLabel: 'Street Walk',
-    startSec: 21,
-    endSec: 27,
-    timecode: '0:21 – 0:27',
+    startSec: 18,
+    endSec: 24,
+    timecode: '0:18 – 0:24',
     durationSec: 6,
     cameraFraming: 'Extreme Wide-Angle Worm’s-Eye',
     cameraMove: '18mm wide-angle fixed on pavement as Evan steps directly up to and nearly over the camera',
@@ -185,9 +187,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Passing Behind His Back',
     act: 'street',
     actLabel: 'Street Walk',
-    startSec: 27,
-    endSec: 34,
-    timecode: '0:27 – 0:34',
+    startSec: 24,
+    endSec: 31,
+    timecode: '0:24 – 0:31',
     durationSec: 7,
     cameraFraming: 'Low Rear-Angle Pivot',
     cameraMove: 'Pivots low from pavement level to watch Evan’s back as he continues past the camera',
@@ -207,9 +209,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Over-the-Shoulder Street Walk',
     act: 'street',
     actLabel: 'Street Walk',
-    startSec: 34,
-    endSec: 45,
-    timecode: '0:34 – 0:45',
+    startSec: 31,
+    endSec: 42,
+    timecode: '0:31 – 0:42',
     durationSec: 11,
     cameraFraming: 'Close Over-the-Shoulder Tracking Shot',
     cameraMove: 'Tracks tightly just behind Evan’s right shoulder at hood and upper-backpack height',
@@ -229,71 +231,71 @@ export const SHOTS: ShotEntry[] = [
   {
     id: 7,
     code: '03',
-    title: 'Passing the Station & 1st Call',
+    title: 'Passing the Subway Station',
     act: 'first-call',
-    actLabel: 'First Call',
-    startSec: 45,
-    endSec: 55,
-    timecode: '0:45 – 0:55',
+    actLabel: 'Street Walk',
+    startSec: 42,
+    endSec: 52,
+    timecode: '0:42 – 0:52',
     durationSec: 10,
     cameraFraming: 'Orthographic Upper-Body Side View',
-    cameraMove: 'Flat 90° orthographic side-tracking camera framed from waist/backpack upward, locking as he freezes',
+    cameraMove: 'Flat 90° orthographic side-tracking camera framed from upper thighs/waist upward',
     action:
-      'In crisp upper-body profile, Evan walks right-to-left past the rusted subway railings and stairwell opening. At 0:50 he freezes mid-stride, shoulders stiffening.',
-    expression: 'Weary Neutral → Guarded Listening',
+      'In crisp upper-body profile, Evan walks steadily right-to-left past the rusted subway railings and stairwell opening without stopping.',
+    expression: 'Weary Neutral',
     lighting:
-      'Sickly pale-teal fluorescent tube inside the dark stairwell flickers erratically against his hood and backpack silhouette.',
+      'Sickly pale-teal fluorescent tube inside the dark stairwell flickers softly against his hood and backpack silhouette.',
     audioCue:
-      'Footsteps halt abruptly at 0:50; hollow metallic rail scrape + cold tunnel wind exhale echoes from the stairs.',
+      'Steady wet sidewalk footsteps passing the stairwell; faint 60Hz fluorescent hum from the stairs.',
     referenceImage: ASSET_PATHS.turnaround,
     storyboardImage: ASSET_PATHS.shot03Storyboard,
   },
   {
     id: 8,
     code: '04',
-    title: 'Walk Past & First Call Reaction',
+    title: 'Walk Past the Station',
     act: 'first-call',
-    actLabel: 'First Call',
-    startSec: 55,
-    endSec: 65,
-    timecode: '0:55 – 1:05',
+    actLabel: 'Street Walk',
+    startSec: 52,
+    endSec: 62,
+    timecode: '0:52 – 1:02',
     durationSec: 10,
     cameraFraming: '3/4 View Upper-Body Shot',
-    cameraMove: 'Tracks slightly in front of Evan, keeping the glowing subway stairwell behind him on his left',
+    cameraMove: 'Deep-focus 3/4 tracking shot ahead of Evan, keeping the glowing subway stairwell behind him on the left and distant streetlamp on the right',
     action:
-      'Evan walks forward past the entrance with the subway stairwell behind his left shoulder, slows as the strange sound echoes, and listens guardedly.',
-    expression: 'Weary Neutral → Guarded / Listening',
+      'Evan continues walking unhurriedly forward past the entrance with the subway stairwell receding behind his left shoulder and wet curb puddles and amber streetlamp down-street on the right.',
+    expression: 'Weary Neutral',
     lighting:
-      'Subtle cool teal stairwell light grazes the left rim of his hood and sleeve against the dark wet street.',
+      'Crisp deep focus: subtle pale-teal stairwell glow grazes the left rim of his hood and backpack while the distant amber streetlamp warms the right curb far behind.',
     audioCue:
-      'Tense quiet beneath steady rain; 60Hz fluorescent hum buzzing from the stairwell behind him.',
+      'Steady wet sidewalk footsteps under constant night rain.',
     referenceImage: ASSET_PATHS.concept,
     storyboardImage: ASSET_PATHS.shot04Storyboard,
   },
   {
     id: 9,
     code: '05',
-    title: 'Front Glance Left at the Subway',
+    title: 'First Call & Front Glance Left',
     act: 'first-call',
     actLabel: 'First Call',
-    startSec: 65,
-    endSec: 73,
-    timecode: '1:05 – 1:13',
+    startSec: 62,
+    endSec: 70,
+    timecode: '1:02 – 1:10',
     durationSec: 8,
     cameraFraming: 'One-Point Front Upper-Body Shot',
-    cameraMove: 'Straight-on centered one-point lock down the wet street behind Evan from mid-chest upward',
+    cameraMove: 'Straight-on centered one-point tracking lock down the wet street behind Evan from mid-chest upward, freezing when he halts',
     action:
-      'Chest facing straight ahead, Evan slowly shifts both eyes left out of the corner of his eye toward the glowing subway behind him, pauses, and shakes it off.',
-    expression: 'Guarded Side-Eye → Dismissive Fatigue',
+      'A hollow rail scrape and cold stairwell exhale echo mid-stride at 1:03.05; Evan slows to a complete stop at 1:03.55, holds frozen for a beat, slowly drifts both eyes screen-left toward the glowing station, then shrugs into dismissive fatigue and resumes walking.',
+    expression: 'Weary Neutral → Slow Guarded Side-Eye → Dismissive Fatigue',
     lighting:
       'Centered one-point street slick with rain reflections; pale-teal stairwell light on the left grazes his hood while amber streetlamps recede on the right.',
     audioCue:
-      'Tense quiet beneath steady rain, soft weary exhale, faint wet jacket rustle.',
+      'Hollow metallic rail scrape + cold tunnel exhale echoes from the left stairwell mid-stride at 1:03.05; footsteps halt at 1:03.55 and resume at 1:08.',
     referenceImage: ASSET_PATHS.expressions,
     storyboardImage: ASSET_PATHS.shot05Storyboard,
     dofStoryboardImage: ASSET_PATHS.shot05DofStoryboard,
     dofSpec:
-      '50mm subtle DOF — Evan’s face and side-eye glance sharp; receding one-point street, teal subway tube, and amber lamps softly blurred.',
+      '50mm subtle DOF — Evan’s eyes and face razor sharp; receding one-point street, teal subway tube, and amber lamps softly defocused.',
   },
   {
     id: 10,
@@ -301,24 +303,24 @@ export const SHOTS: ShotEntry[] = [
     title: 'Walking Away & The Name Call',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 73,
-    endSec: 85,
-    timecode: '1:13 – 1:25',
+    startSec: 70,
+    endSec: 82,
+    timecode: '1:10 – 1:22',
     durationSec: 12,
     cameraFraming: 'One-Point Front Upper-Body Tracking Shot',
-    cameraMove: 'Tracks backward in the same straight-on one-point perspective as Shot 05, halting when he stops',
+    cameraMove: 'Pulls slightly wider in the same straight-on one-point perspective as Shot 05, locking still when he halts',
     action:
-      'Resumes walking forward away from the station so the glowing subway recedes further back on the left. At 1:20 he stops dead when his name echoes behind him.',
-    expression: 'Tense Hesitation',
+      'Resumes walking forward away from the station so the glowing subway recedes further back on the left. At 1:15.5 a whispered "Evan..." echoes behind him; he slows to a stop by 1:16.2, freezes for a beat, then his eyes widen and mouth parts in disturbed disbelief.',
+    expression: 'Dismissive Fatigue → Tense Hesitation (Wide-Eyed Disbelief)',
     lighting:
-      'Wet one-point asphalt reflects receding amber streetlamps on the right while the pale-teal subway glow sits further back in mist on the left.',
+      'Wet one-point asphalt reflects receding amber streetlamps on the right while the pale-teal subway glow sits further back on the left.',
     audioCue:
-      'Slow wet footsteps stop dead at 1:20; cavern-echoed whisper "Evan..." drifts up from the subway.',
+      'Steady footsteps through 1:15.5 when a cavern-echoed breathy whisper "Evan..." drifts up from the left stairwell; footsteps stop dead by 1:16.2.',
     referenceImage: ASSET_PATHS.turnaround,
     storyboardImage: ASSET_PATHS.shot06Storyboard,
     dofStoryboardImage: ASSET_PATHS.shot06DofStoryboard,
     dofSpec:
-      '50mm subtle DOF — frozen wide-eyed expression sharp; distant misty subway entrance and receding amber lamps softened into shallow bokeh.',
+      '50mm subtle DOF — frozen wide-eyed disbelief sharp on Evan’s face; distant subway entrance and receding amber lamps softened into shallow bokeh.',
   },
   {
     id: 11,
@@ -326,24 +328,24 @@ export const SHOTS: ShotEntry[] = [
     title: 'Slow Turn',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 85,
-    endSec: 93,
-    timecode: '1:25 – 1:33',
+    startSec: 82,
+    endSec: 90,
+    timecode: '1:22 – 1:30',
     durationSec: 8,
     cameraFraming: 'Slow Push-In Chest-Up Medium',
     cameraMove: 'Arcs slightly while drifting inward as he pivots toward the station',
     action:
-      'Stands frozen for a beat, then slowly pivots 180 degrees to face the subway entrance, posture heavy and guarded.',
+      'Holds frozen for 1.5s facing forward in disbelief, slowly turns 180 degrees left toward the subway entrance, then starts walking back down the wet street toward the station.',
     expression: 'Quiet Dread',
     lighting:
       'Pale-teal stairwell glow catches his pale face, hood rim, backpack straps, and hoodie front against the dark wet street behind him.',
     audioCue:
-      'Deep, low tunnel air hum begins rising slowly beneath the rain.',
+      'Rising low tunnel air drone and faint 60Hz fluorescent ballast hum build steadily beneath two slow return footsteps.',
     referenceImage: ASSET_PATHS.expressions,
     storyboardImage: ASSET_PATHS.shot07Storyboard,
     dofStoryboardImage: ASSET_PATHS.shot07DofStoryboard,
     dofSpec:
-      '50mm subtle DOF — Evan’s turning 3/4 face and hood overhang crisp; misty subway entrance and distant streetlamps softly defocused.',
+      '50mm subtle DOF — sharp on Evan’s turning face at the start, then smoothly racks focus out to the glowing subway entrance before he steps off toward it.',
   },
   {
     id: 12,
@@ -351,19 +353,19 @@ export const SHOTS: ShotEntry[] = [
     title: 'Worm’s-Eye Subway Approach',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 93,
-    endSec: 98,
-    timecode: '1:33 – 1:38',
+    startSec: 90,
+    endSec: 95,
+    timecode: '1:30 – 1:35',
     durationSec: 5,
     cameraFraming: 'Worm’s-Eye Low-Angle Foreground',
-    cameraMove: 'Locked inches above wet pavement; glowing subway entrance sits off-center to the left',
+    cameraMove: 'Locked 64° wide lens inches above wet pavement; glowing subway entrance sits off-center right',
     action:
-      'Only Evan’s lower legs in blue jeans and worn boots fill the right foreground, looming large near the lens as he walks past toward the subway on the left.',
-    expression: 'None (Lower Legs Cropped)',
+      'Evan’s blue jeans and worn boots enter huge in the left foreground near the lens, then stride across the wet street, step up the curb, and walk continuously onto the top subway threshold.',
+    expression: 'None (Lower Legs Cropped At Entry)',
     lighting:
-      'Pale-teal fluorescent glow spills from the left subway opening across wet puddles and grazes his jeans and boots.',
+      'Pale-teal fluorescent glow spills from the right subway opening across wet puddles and illuminates his blue jeans and boots.',
     audioCue:
-      'Heavy wet concrete footsteps striding close past the lens toward the stairwell.',
+      'Heavy wet concrete footsteps striding from left foreground across the curb to a stop at the stairwell threshold.',
     referenceImage: ASSET_PATHS.setting,
     storyboardImage: ASSET_PATHS.shot8aStoryboard,
   },
@@ -373,17 +375,17 @@ export const SHOTS: ShotEntry[] = [
     title: 'Threshold — Locked Wide',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 98,
-    endSec: 102,
-    timecode: '1:38 – 1:42',
+    startSec: 95,
+    endSec: 99,
+    timecode: '1:35 – 1:39',
     durationSec: 4,
     cameraFraming: 'Locked Worm’s-Eye Wide (Same Frame as 8a)',
-    cameraMove: 'Identical motionless camera position from Shot 8a with subway off-center left',
+    cameraMove: 'Identical motionless 64° camera position from Shot 8a with subway off-center right',
     action:
-      'Evan now stands small in the distance right in front of the subway entrance, paused centered on the top concrete lip looking down into the stairs.',
+      'Continuing seamlessly from his arrival at the end of 8a, Evan pauses centered on the top concrete lip looking down into the glowing stairs.',
     expression: 'Guarded Listening (Distant Silhouette)',
     lighting:
-      'Subway tube backlights his small figure into a dark silhouette with crisp pale-teal rim light around his hood, shoulders, backpack, and jeans.',
+      'Subway tube backlights his figure into a dark silhouette with crisp pale-teal rim light around his hood, shoulders, backpack, and jeans.',
     audioCue:
       'Footsteps halt at the concrete edge; distant fluorescent buzz and low tunnel draft.',
     referenceImage: ASSET_PATHS.setting,
@@ -395,9 +397,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Looking Up From the Stairs',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 102,
-    endSec: 107,
-    timecode: '1:42 – 1:47',
+    startSec: 99,
+    endSec: 104,
+    timecode: '1:39 – 1:44',
     durationSec: 5,
     cameraFraming: 'Wide Low-Angle Deep Stairwell Up-Shot',
     cameraMove: 'Low wide-angle lens pulled deep under the dark stairwell overhang, tilted steeply up past long wet steps and rusted rails toward Evan',
@@ -417,9 +419,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Threshold Hesitation',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 107,
-    endSec: 110,
-    timecode: '1:47 – 1:50',
+    startSec: 104,
+    endSec: 107,
+    timecode: '1:44 – 1:47',
     durationSec: 3,
     cameraFraming: 'Tight Upward Threshold Close-Up',
     cameraMove: 'Steeper upward head-and-shoulders close-up from inside the stairwell looking up under Evan’s hood against the dark street',
@@ -442,9 +444,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Reaching Into Backpack',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 110,
-    endSec: 113,
-    timecode: '1:50 – 1:53',
+    startSec: 107,
+    endSec: 110,
+    timecode: '1:47 – 1:50',
     durationSec: 3,
     cameraFraming: 'Macro Rear-3/4 Backpack Side-Pocket Close-Up',
     cameraMove: 'Tight shallow-depth macro framed on the lower backpack side pocket, sleeve cuff, and reaching right hand',
@@ -464,9 +466,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Drawing the Flashlight',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 113,
-    endSec: 116,
-    timecode: '1:53 – 1:56',
+    startSec: 110,
+    endSec: 113,
+    timecode: '1:50 – 1:53',
     durationSec: 3,
     cameraFraming: 'Macro Rear-3/4 Hand & Flashlight Close-Up',
     cameraMove: 'Matched macro angle from Shot 9b as his hand pulls the dark flashlight clear of the pocket',
@@ -486,9 +488,9 @@ export const SHOTS: ShotEntry[] = [
     title: 'Flashlight Beam Into the Stairs',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 116,
-    endSec: 120,
-    timecode: '1:56 – 2:00',
+    startSec: 113,
+    endSec: 117,
+    timecode: '1:53 – 1:57',
     durationSec: 4,
     cameraFraming: 'Wide Deep Stairwell Up-Shot (Matched to 8c)',
     cameraMove: 'Same low wide-angle deep stairwell frame as Shot 8c looking steeply up at Evan under the ceiling overhang',
@@ -508,19 +510,19 @@ export const SHOTS: ShotEntry[] = [
     title: 'Slow Descent & End Scene',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 120,
-    endSec: 128,
-    timecode: '2:00 – 2:08',
+    startSec: 117,
+    endSec: 125,
+    timecode: '1:57 – 2:05',
     durationSec: 8,
     cameraFraming: 'Centered High-Angle Down-the-Stairs POV',
     cameraMove: 'Watches motionless centered just above the top step and rusted railings looking straight down as he descends into the dark',
     action:
-      'Halfway down the wet concrete stairs, Evan descends steadily with his back to the camera, sweeping the warm-white flashlight beam in his right hand across the damp right wall and lower steps as he disappears downward.',
+      'Evan steps cautiously down the wet concrete stairs one tread at a time with his back to the camera, sweeping the warm-white flashlight beam in his right hand across the damp right wall and lower steps as he disappears downward.',
     expression: 'Frozen Unease (Hidden Under Hood)',
     lighting:
       'Dimmed stairwell overhang sinks into near darkness while his right-hand warm-white flashlight beam sweeps across the damp concrete wall above the pitch-black bottom void and rain falls at the top threshold.',
     audioCue:
-      'Heavy echoing stair footsteps receding downward beneath the steady rain.',
+      'Slow, deliberate echoing stair footsteps timed to each tread placement beneath the steady rain.',
     referenceImage: ASSET_PATHS.setting,
     storyboardImage: ASSET_PATHS.shot10Storyboard,
   },
@@ -530,19 +532,19 @@ export const SHOTS: ShotEntry[] = [
     title: 'Empty Stairwell — Descended',
     act: 'descent',
     actLabel: 'Name Call & Descent',
-    startSec: 128,
-    endSec: 134,
-    timecode: '2:08 – 2:14',
-    durationSec: 6,
+    startSec: 125,
+    endSec: 137,
+    timecode: '2:05 – 2:17',
+    durationSec: 12,
     cameraFraming: 'Centered High-Angle Match Cut (Same Frame as 10)',
     cameraMove: 'Locked motionless in the exact same overhead stairwell position from Shot 10',
     action:
-      'The stairwell is now completely empty—Evan and his flashlight beam are gone into the dark tunnel below, leaving only rain-slick puddles and falling rain before fading to black.',
+      'The stairwell is now completely empty—Evan and his flashlight beam are gone into the dark tunnel below, holding on rain-slick puddles and falling rain before fading to black.',
     expression: 'None (Empty Stairwell)',
     lighting:
       'Dim pale-teal fluorescent tube flickers weakly above the empty wet steps and damp concrete walls while the bottom landing drops into an impenetrable pitch-black void.',
     audioCue:
-      'Faint echoing footsteps fade out below; weak 60Hz fluorescent flicker buzz and steady rain fade to silence.',
+      'Faint echoing footsteps fade out below; weak 60Hz fluorescent flicker buzz, Synthwave outro, and quiet rain fade to silence by 2:17.',
     referenceImage: ASSET_PATHS.setting,
     storyboardImage: ASSET_PATHS.shot11Storyboard,
   },
@@ -591,37 +593,44 @@ export const AUDIO_LAYERS: AudioLayer[] = [
   {
     id: 'rain',
     name: 'Continuous Rain & Wet Asphalt Bed',
-    triggerWindow: '0:00 – 2:14',
-    synthesisMethod: 'Filtered pink/white noise + randomized droplet impulses',
-    role: 'Grounds the oppressive night atmosphere and softens subtly as Evan steps under the stairwell canopy.',
+    triggerWindow: '0:00 – 2:17',
+    synthesisMethod: 'Filtered pink/white noise + randomized droplet impulses (quiet bed)',
+    role: 'Grounds the oppressive night atmosphere at a subtle level so footsteps, calls, and score details cut cleanly through.',
   },
   {
     id: 'footsteps',
     name: 'Stride-Synced Wet Footsteps',
-    triggerWindow: '0:02 – 2:11',
+    triggerWindow: '0:02 – 2:08',
     synthesisMethod: 'Bandpass noise transients + low concrete thud',
-    role: 'Starts faintly in the empty Shot 0a street, swells past the lens in 1b, stops dead at 0:50 and 1:20, then echoes down the stairs at 2:00 before fading out below.',
+    role: 'Starts faintly in the empty Shot 0a street, swells past the lens in 1b, stops dead at 0:47 and 1:17, then echoes down the stairs at 1:57 before fading out below.',
   },
   {
     id: 'first-call',
     name: 'First Call — Rail Scrape & Exhale',
-    triggerWindow: '0:50 – 0:54',
-    synthesisMethod: 'Detuned metallic FM resonance + cold tunnel reverb tail',
-    role: 'Ambiguous enough for Evan to dismiss with a subtle head shake.',
+    triggerWindow: '1:03 – 1:07',
+    synthesisMethod: 'Boosted detuned metallic FM resonance + cold tunnel reverb tail (+40%)',
+    role: 'Clearer stairwell scrape and draft behind Evan, ambiguous enough for him to dismiss with tired fatigue before walking on.',
   },
   {
     id: 'second-call',
     name: 'Second Call — Whispered "Evan..."',
-    triggerWindow: '1:20 – 1:24',
-    synthesisMethod: 'Whispered SpeechSynthesis / formant filter + cavern delay',
-    role: 'Unmistakable personal call rising from behind him, forcing the slow turn.',
+    triggerWindow: '1:15.5 – 1:18.5',
+    synthesisMethod: 'Formant breathy whisper + SpeechSynthesis cavern echo',
+    role: 'Unmistakable personal call rising from behind him, forcing the frozen disbelief and slow turn.',
   },
   {
     id: 'props',
     name: 'Fluorescent Buzz, Backpack & Flashlight',
-    triggerWindow: '0:55 – 2:14',
+    triggerWindow: '0:52 – 2:17',
     synthesisMethod: '60Hz saw/hum flicker + cloth foley + sharp switch transient',
     role: 'Punctuates the threshold hesitation right before the flashlight beam cuts into the dark, then lingers faintly over the empty stairs.',
+  },
+  {
+    id: 'synthwave-score',
+    name: 'Dynamic Film Score — Somber Dark -> Katana Synthwave (Default)',
+    triggerWindow: '0:00 – 2:17',
+    synthesisMethod: 'Somber 80 BPM darksynth snapping at the 1:53.3 flashlight click into phase-aligned 120 BPM Katana Synthwave',
+    role: 'Defaults to Dynamic (Somber until the Shot 9d flashlight click at 1:53.3, driving Synthwave through Shot 10 and fading across Shot 11 to 2:17), with Somber, Synthwave, or Off overrides.',
   },
 ];
 
@@ -630,6 +639,73 @@ export function filterShotsByAct(shots: ShotEntry[], act: ShotAct): ShotEntry[] 
     return shots;
   }
   return shots.filter((shot) => shot.act === act);
+}
+
+function formatCutEdgeClock(sec: number): string {
+  const whole = Math.floor(sec);
+  const frac = Math.round((sec - whole) * 10);
+  const base = formatSecondsClock(whole);
+  return frac > 0 ? `${base}.${frac}` : base;
+}
+
+const BEAT_TIMED_WINDOWS: Record<string, [number, number]> = {
+  '0a': [0, 6],
+  '0b': [6, 12],
+  '1a': [12, 18],
+  '1b': [18, 24],
+  '1c': [24, 30],
+  '02': [30, 42],
+  '03': [42, 51],
+  '04': [51, 61.5],
+  '05': [61.5, 69],
+  '06': [69, 81],
+  '07': [81, 90],
+  '8a': [90, 94.5],
+  '8b': [94.5, 99],
+  '8c': [99, 103.5],
+  '9a': [103.5, 106.5],
+  '9b': [106.5, 109.5],
+  '9c': [109.5, 112.5],
+  '9d': [112.5, 116.5],
+  '10': [116.5, 124.5],
+  '11': [124.5, 136.5],
+};
+
+export const BEAT_TIMED_SHOTS: ShotEntry[] = SHOTS.map((shot) => {
+  const win = BEAT_TIMED_WINDOWS[shot.code];
+  if (!win) return shot;
+  const [startSec, endSec] = win;
+  const durationSec = Number((endSec - startSec).toFixed(3));
+  return {
+    ...shot,
+    startSec,
+    endSec,
+    durationSec,
+    timecode: `${formatCutEdgeClock(startSec)} – ${formatCutEdgeClock(endSec)}`,
+  };
+});
+
+export function getShotsForCutVersion(cutVersion: FilmCutVersion = DEFAULT_CUT_VERSION): ShotEntry[] {
+  return cutVersion === 'beat-timed' ? BEAT_TIMED_SHOTS : SHOTS;
+}
+
+export function mapTimeBetweenCutVersions(
+  timeSec: number,
+  fromCut: FilmCutVersion,
+  toCut: FilmCutVersion,
+): number {
+  if (fromCut === toCut) return timeSec;
+  const fromShots = getShotsForCutVersion(fromCut);
+  const toShots = getShotsForCutVersion(toCut);
+  const activeShot = getShotAtTime(fromShots, Math.max(0, timeSec));
+  if (!activeShot) return timeSec;
+  const targetShot = toShots.find((s) => s.code === activeShot.code);
+  if (!targetShot) return timeSec;
+  const progress = Math.max(
+    0,
+    Math.min(1, (timeSec - activeShot.startSec) / Math.max(0.001, activeShot.durationSec)),
+  );
+  return targetShot.startSec + progress * targetShot.durationSec;
 }
 
 export function getTotalRuntimeSec(shots: ShotEntry[]): number {

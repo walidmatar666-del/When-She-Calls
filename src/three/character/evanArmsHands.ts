@@ -1,15 +1,140 @@
 import * as THREE from 'three';
 import { EVAN_WALK_STRIDE_SPEED } from './evanLegsBoots';
-import { EvanPoseId } from '../types';
+import { EvanPoseId, EvanPoseOverrides } from '../types';
 
 export interface EvanArmsHandsRig {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
   geometries: THREE.BufferGeometry[];
   rightGripAnchor: THREE.Group;
-  applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => void;
+  applyPose: (
+    pose: EvanPoseId,
+    elapsedSec: number,
+    animated: boolean,
+    overrides?: EvanPoseOverrides,
+  ) => void;
   setWireframe: (enabled: boolean) => void;
   dispose: () => void;
+}
+
+export interface BackpackFlashlightArmAngles {
+  upperArm: [number, number, number];
+  forearm: [number, number, number];
+  hand: [number, number, number];
+  fingerCurl: number;
+  thumbPinch: number;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function smootherstep(u: number): number {
+  const c = clamp01(u);
+  return c * c * c * (c * (c * 6 - 15) + 10);
+}
+
+function lerpTriplet(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  u: number,
+): [number, number, number] {
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+}
+
+function lerpArmAngles(
+  a: BackpackFlashlightArmAngles,
+  b: BackpackFlashlightArmAngles,
+  u: number,
+): BackpackFlashlightArmAngles {
+  return {
+    upperArm: lerpTriplet(a.upperArm, b.upperArm, u),
+    forearm: lerpTriplet(a.forearm, b.forearm, u),
+    hand: lerpTriplet(a.hand, b.hand, u),
+    fingerCurl: a.fingerCurl + (b.fingerCurl - a.fingerCurl) * u,
+    thumbPinch: a.thumbPinch + (b.thumbPinch - a.thumbPinch) * u,
+  };
+}
+
+/**
+ * Computes continuous articulated right-arm & finger keyframe angles across:
+ * - 'backpack-reach' (Shot 9b, 0..3s): exits kangaroo pocket, sweeps outside hip,
+ *   and slips fingertips downward into the -X backpack side pocket collar.
+ * - 'flashlight-pull' (Shot 9c, 0..3s): closes grip around stowed flashlight inside pocket
+ *   (0..0.85s) and draws it smoothly upward-forward clear of the pocket rim (0.85..2.85s).
+ */
+export function computeBackpackFlashlightArmAngles(
+  pose: 'backpack-reach' | 'flashlight-pull',
+  elapsedSec: number,
+): BackpackFlashlightArmAngles {
+  const t = Math.max(0, elapsedSec);
+
+  const pocketsPose: BackpackFlashlightArmAngles = {
+    upperArm: [0.24, -0.08, -0.20],
+    forearm: [-1.44, 0.0, 0.72],
+    hand: [-0.50, 0.10, 0.98],
+    fingerCurl: 0.85,
+    thumbPinch: 0.58,
+  };
+
+  // Clear kangaroo pocket slit outward-forward without clipping torso
+  const clearHoodiePose: BackpackFlashlightArmAngles = {
+    upperArm: [0.06, -0.16, -0.78],
+    forearm: [-0.95, 0.25, 0.72],
+    hand: [-0.45, 0.28, 0.36],
+    fingerCurl: 0.42,
+    thumbPinch: 0.34,
+  };
+
+  // Sweep elbow outward & poise open fingertips right above the -X side pocket collar
+  const hoverPocketPose: BackpackFlashlightArmAngles = {
+    upperArm: [-0.034, -0.42, -1.654],
+    forearm: [0.0, 1.474, 2.296],
+    hand: [-1.148, 0.67, -0.028],
+    fingerCurl: 0.22,
+    thumbPinch: 0.20,
+  };
+
+  // Slip fingers cleanly inside the -X backpack side pocket collar (-0.153, -0.133, -0.192)
+  const insidePocketPose: BackpackFlashlightArmAngles = {
+    upperArm: [0.084, -0.539, -1.408],
+    forearm: [0.0, 1.157, 2.221],
+    hand: [-0.956, 0.651, -0.37],
+    fingerCurl: 0.26,
+    thumbPinch: 0.26,
+  };
+
+  if (pose === 'backpack-reach') {
+    if (t <= 0.85) {
+      return lerpArmAngles(pocketsPose, clearHoodiePose, smootherstep(t / 0.85));
+    }
+    if (t <= 2.05) {
+      return lerpArmAngles(clearHoodiePose, hoverPocketPose, smootherstep((t - 0.85) / 1.2));
+    }
+    return lerpArmAngles(hoverPocketPose, insidePocketPose, smootherstep((t - 2.05) / 0.95));
+  }
+
+  // 'flashlight-pull': close fingers onto flashlight barrel inside pocket, then draw cleanly clear
+  const gripInsidePocketPose: BackpackFlashlightArmAngles = {
+    upperArm: [0.084, -0.539, -1.408],
+    forearm: [0.0, 1.157, 2.221],
+    hand: [-0.956, 0.651, -0.37],
+    fingerCurl: 1.32,
+    thumbPinch: 1.0,
+  };
+
+  const drawnClearPose: BackpackFlashlightArmAngles = {
+    upperArm: [0.0, -0.134, -1.571],
+    forearm: [0.0, 1.444, 2.492],
+    hand: [-0.994, 0.471, -0.266],
+    fingerCurl: 1.42,
+    thumbPinch: 1.05,
+  };
+
+  if (t <= 0.85) {
+    return lerpArmAngles(insidePocketPose, gripInsidePocketPose, smootherstep(t / 0.85));
+  }
+  return lerpArmAngles(gripInsidePocketPose, drawnClearPose, smootherstep((t - 0.85) / 1.9));
 }
 
 type Pt3 = [number, number, number];
@@ -531,7 +656,12 @@ export function createEvanArmsHands(): EvanArmsHandsRig {
     materials: [...sleeveMaterials, ...handMaterials],
     geometries: allGeometries,
     rightGripAnchor: rightArm.rightGripAnchor!,
-    applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => {
+    applyPose: (
+      pose: EvanPoseId,
+      elapsedSec: number,
+      animated: boolean,
+      overrides?: EvanPoseOverrides,
+    ) => {
       const t = animated ? elapsedSec : 0;
 
       if (pose === 'pockets' || pose === 'pockets-walk') {
@@ -576,15 +706,33 @@ export function createEvanArmsHands(): EvanArmsHandsRig {
         setHandCurl(rightArm, -1, 0.14, 0.08, 2.0);
         rightArm.thumbProximal.rotation.set(-0.34, -0.28, 0.22);
         rightArm.thumbDistal.rotation.set(-0.04, 0, 0.14);
+      } else if (pose === 'backpack-reach' || pose === 'flashlight-pull') {
+        const reach = computeBackpackFlashlightArmAngles(pose, t);
+        const breath = Math.sin(t * 1.4);
+        leftArm.shoulderPivot.rotation.set(0.24 + breath * 0.012, 0.08, 0.20);
+        leftArm.elbowPivot.rotation.set(-1.44 - breath * 0.01, 0, -0.72);
+        leftArm.wristPivot.rotation.set(-0.50, -0.10, -0.98);
+        setHandCurl(leftArm, 1, 0.85, 0.58);
+
+        rightArm.shoulderPivot.rotation.set(...reach.upperArm);
+        rightArm.elbowPivot.rotation.set(...reach.forearm);
+        rightArm.wristPivot.rotation.set(...reach.hand);
+        setHandCurl(rightArm, -1, reach.fingerCurl, reach.thumbPinch, 1.15);
       } else {
         // Flashlight Draw: Right arm raised forward in a flashlight-grip posture; left arm braced cautiously
         const pulse = Math.sin(t * 1.8);
+        const pitchOffset = overrides?.rightArmPitchOffset ?? 0;
+        const yawOffset = overrides?.rightArmYawOffset ?? 0;
         leftArm.shoulderPivot.rotation.set(0.12 + pulse * 0.015, 0.04, 0.15);
         leftArm.elbowPivot.rotation.set(-0.46, 0, -0.10);
         leftArm.wristPivot.rotation.set(0.06, 0, -0.08);
         setHandCurl(leftArm, 1, 0.46, 0.30);
 
-        rightArm.shoulderPivot.rotation.set(-0.88 + pulse * 0.016, -0.08, -0.14);
+        rightArm.shoulderPivot.rotation.set(
+          -0.88 + pulse * 0.016 + pitchOffset,
+          -0.08 + yawOffset,
+          -0.14,
+        );
         rightArm.elbowPivot.rotation.set(-0.32 + pulse * 0.018, -0.12, 0.14);
         rightArm.wristPivot.rotation.set(0.90, -0.16, 0.06);
         const gripSpecs = [

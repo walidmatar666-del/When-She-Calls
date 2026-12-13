@@ -1,11 +1,16 @@
 import * as THREE from 'three';
-import { EvanPoseId } from '../types';
+import { EvanPoseId, EvanPoseOverrides } from '../types';
 
 export interface EvanLegsBootsRig {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
   geometries: THREE.BufferGeometry[];
-  applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => number;
+  applyPose: (
+    pose: EvanPoseId,
+    elapsedSec: number,
+    animated: boolean,
+    overrides?: EvanPoseOverrides,
+  ) => number;
   setWireframe: (enabled: boolean) => void;
   dispose: () => void;
 }
@@ -421,6 +426,261 @@ export function computeEvanWalkKinematics(elapsedSec: number, animated: boolean)
   return { stride, left, right, pelvisYOffset };
 }
 
+const LEG_THIGH_LEN = 0.380;
+const LEG_SHIN_LEN = 0.355;
+const BOOT_SOLE_OFFSET = 0.085;
+const HIPS_REST_Y = 0.820;
+
+const STAIR_HOLD_SEC = 0.30;
+const STAIR_STEP_DUR_SEC = 0.74;
+const STAIR_STEP_COUNT = 10;
+const STAIR_SWING_FRAC = 0.62;
+const STAIR_CROUCH_HIP_H = 0.72;
+const STAIR_REACH_HIP_H = 0.56;
+
+export const SHOT_10_STAIR_FOOTSTEP_TIMES_SEC: readonly number[] = Array.from(
+  { length: STAIR_STEP_COUNT },
+  (_, k) => Number((STAIR_HOLD_SEC + (k + STAIR_SWING_FRAC) * STAIR_STEP_DUR_SEC).toFixed(2)),
+);
+
+export interface EvanStairLegSample {
+  hipRx: number;
+  kneeRx: number;
+  footRx: number;
+}
+
+export interface EvanStairDescentKinematics {
+  hipsWorldZ: number;
+  hipsWorldY: number;
+  hipsOffsetY: number;
+  hipsYaw: number;
+  hipsRoll: number;
+  torsoLeanOffset: number;
+  leftWorldZ: number;
+  leftWorldY: number;
+  rightWorldZ: number;
+  rightWorldY: number;
+  left: EvanStairLegSample;
+  right: EvanStairLegSample;
+  activeStepIndex: number;
+  stepPhaseU: number;
+  swingSide: 'left' | 'right' | 'none';
+}
+
+function clampVal(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function smootherstep01(u: number): number {
+  const c = clampVal(u, 0, 1);
+  return c * c * c * (c * (c * 6 - 15) + 10);
+}
+
+function lerpScalar(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/**
+ * Analytic 2-bone sagittal leg IK from hip joint to ankle pivot.
+ * Negative hipRx swings thigh forward (+Z); positive kneeRx bends shin backward (-Z).
+ */
+export function solveSagittalLegIK(
+  dz: number,
+  dy: number,
+  worldFootRx = 0,
+): EvanStairLegSample {
+  const maxReach = LEG_THIGH_LEN + LEG_SHIN_LEN - 0.012;
+  const minReach = 0.25;
+  const d = clampVal(Math.hypot(dz, dy), minReach, maxReach);
+  const alpha = Math.atan2(dz, -dy);
+  const cosKnee = clampVal(
+    (LEG_THIGH_LEN * LEG_THIGH_LEN + LEG_SHIN_LEN * LEG_SHIN_LEN - d * d) /
+      (2 * LEG_THIGH_LEN * LEG_SHIN_LEN),
+    -1,
+    1,
+  );
+  const kneeRx = Math.PI - Math.acos(cosKnee);
+  const cosHip = clampVal(
+    (LEG_THIGH_LEN * LEG_THIGH_LEN + d * d - LEG_SHIN_LEN * LEG_SHIN_LEN) /
+      (2 * LEG_THIGH_LEN * d),
+    -1,
+    1,
+  );
+  const hipRx = -(alpha + Math.acos(cosHip));
+  const footRx = worldFootRx - (hipRx + kneeRx);
+  return { hipRx, kneeRx, footRx };
+}
+
+function getStairFoothold(stepIdx: number, side: 'left' | 'right'): { z: number; y: number } {
+  if (stepIdx <= 0) {
+    return side === 'left' ? { z: 3.77, y: 0.0 } : { z: 3.71, y: 0.0 };
+  }
+  return {
+    z: 3.95 + (stepIdx - 1) * 0.30 + 0.115,
+    y: -stepIdx * 0.19,
+  };
+}
+
+/**
+ * Slow, cautious step-by-step stair descent kinematics matching SUBWAY_LAYOUT's
+ * 0.30m run x 0.19m rise treads with zero stance-foot sliding.
+ */
+export function computeEvanStairDescentKinematics(
+  elapsedSec: number,
+  animated: boolean,
+): EvanStairDescentKinematics {
+  const t = animated ? Math.max(0, elapsedSec) : 0;
+
+  let leftWorldZ = 3.77;
+  let leftWorldY = 0.0;
+  let leftFootRx = 0.0;
+
+  let rightWorldZ = 3.71;
+  let rightWorldY = 0.0;
+  let rightFootRx = 0.0;
+
+  let hipsWorldZ = 3.74;
+  let hipsWorldY = 0.735;
+  let hipsYaw = 0;
+  let hipsRoll = 0;
+  let torsoLeanOffset = 0.02;
+  let activeStepIndex = -1;
+  let stepPhaseU = 0;
+  let swingSide: 'left' | 'right' | 'none' = 'none';
+
+  if (t <= STAIR_HOLD_SEC) {
+    const holdU = smootherstep01(t / STAIR_HOLD_SEC);
+    hipsWorldZ = lerpScalar(3.74, 3.73, holdU);
+    hipsWorldY = lerpScalar(0.735, STAIR_CROUCH_HIP_H, holdU);
+    hipsYaw = lerpScalar(0, 0.015, holdU);
+    hipsRoll = lerpScalar(0, 0.018, holdU);
+    torsoLeanOffset = lerpScalar(0.01, 0.04, holdU);
+  } else {
+    const rawIdx = Math.floor((t - STAIR_HOLD_SEC) / STAIR_STEP_DUR_SEC);
+    if (rawIdx >= STAIR_STEP_COUNT) {
+      // Settled on final step (Step 10 left, Step 9 right) inside pitch-black void
+      const finalRight = getStairFoothold(STAIR_STEP_COUNT - 1, 'right');
+      const finalLeft = getStairFoothold(STAIR_STEP_COUNT, 'left');
+      rightWorldZ = finalRight.z;
+      rightWorldY = finalRight.y;
+      leftWorldZ = finalLeft.z;
+      leftWorldY = finalLeft.y;
+      hipsWorldZ = finalLeft.z - 0.04;
+      hipsWorldY = finalLeft.y + STAIR_CROUCH_HIP_H;
+      activeStepIndex = STAIR_STEP_COUNT - 1;
+      stepPhaseU = 1;
+    } else {
+      activeStepIndex = rawIdx;
+      stepPhaseU = clampVal(
+        (t - STAIR_HOLD_SEC - rawIdx * STAIR_STEP_DUR_SEC) / STAIR_STEP_DUR_SEC,
+        0,
+        1,
+      );
+
+      // Even step k (0,2,4..): Left holds step k, Right swings from step k-1 (or 0) to step k+1
+      // Odd  step k (1,3,5..): Right holds step k, Left swings from step k-1 (or 0) to step k+1
+      const isRightSwing = rawIdx % 2 === 0;
+      swingSide = isRightSwing ? 'right' : 'left';
+      const stanceSide = isRightSwing ? 'left' : 'right';
+
+      const stanceStepIdx = rawIdx;
+      const swingFromIdx = Math.max(0, rawIdx - 1);
+      const swingToIdx = rawIdx + 1;
+
+      const stanceHold = getStairFoothold(stanceStepIdx, stanceSide);
+      const swingFrom = getStairFoothold(swingFromIdx, swingSide);
+      const swingTo = getStairFoothold(swingToIdx, swingSide);
+
+      let swingZ = swingTo.z;
+      let swingY = swingTo.y;
+      let swingPitch = 0;
+
+      if (stepPhaseU < STAIR_SWING_FRAC) {
+        const s = smootherstep01(stepPhaseU / STAIR_SWING_FRAC);
+        swingZ = lerpScalar(swingFrom.z, swingTo.z, s);
+        // Asymmetric arc clears intermediate step nosing cleanly before probing down onto tread
+        swingY =
+          lerpScalar(swingFrom.y, swingTo.y, Math.pow(s, 1.45)) +
+          Math.sin(s * Math.PI) * 0.125;
+        // Subtle cautious downward toe probe mid-swing, flattening to 0 on contact
+        swingPitch = Math.sin(s * Math.PI) * 0.16;
+      }
+
+      if (isRightSwing) {
+        leftWorldZ = stanceHold.z;
+        leftWorldY = stanceHold.y;
+        leftFootRx = 0;
+        rightWorldZ = swingZ;
+        rightWorldY = swingY;
+        rightFootRx = swingPitch;
+      } else {
+        rightWorldZ = stanceHold.z;
+        rightWorldY = stanceHold.y;
+        rightFootRx = 0;
+        leftWorldZ = swingZ;
+        leftWorldY = swingY;
+        leftFootRx = swingPitch;
+      }
+
+      // Pelvis lowers cautiously during swing so front ankle stays well within reach,
+      // then transfers forward onto the newly planted lead foot after contact (u >= 0.62)
+      const stanceSign = stanceSide === 'left' ? 1 : -1;
+      if (stepPhaseU < STAIR_SWING_FRAC) {
+        const p = smootherstep01(stepPhaseU / STAIR_SWING_FRAC);
+        hipsWorldZ = lerpScalar(stanceHold.z - 0.04, stanceHold.z + 0.11, p);
+        hipsWorldY = lerpScalar(
+          stanceHold.y + STAIR_CROUCH_HIP_H,
+          stanceHold.y + STAIR_REACH_HIP_H,
+          p,
+        );
+        hipsYaw = stanceSign * lerpScalar(0.015, 0.02, p);
+        hipsRoll = stanceSign * lerpScalar(0.018, 0.022, p);
+        torsoLeanOffset = lerpScalar(0.04, 0.065, p);
+      } else {
+        const q = smootherstep01((stepPhaseU - STAIR_SWING_FRAC) / (1 - STAIR_SWING_FRAC));
+        hipsWorldZ = lerpScalar(stanceHold.z + 0.11, swingTo.z - 0.04, q);
+        hipsWorldY = lerpScalar(
+          stanceHold.y + STAIR_REACH_HIP_H,
+          swingTo.y + STAIR_CROUCH_HIP_H,
+          q,
+        );
+        hipsYaw = stanceSign * lerpScalar(0.02, -0.015, q);
+        hipsRoll = stanceSign * lerpScalar(0.022, -0.018, q);
+        torsoLeanOffset = lerpScalar(0.065, 0.04, q);
+      }
+    }
+  }
+
+  const left = solveSagittalLegIK(
+    leftWorldZ - hipsWorldZ,
+    leftWorldY + BOOT_SOLE_OFFSET - hipsWorldY,
+    leftFootRx,
+  );
+  const right = solveSagittalLegIK(
+    rightWorldZ - hipsWorldZ,
+    rightWorldY + BOOT_SOLE_OFFSET - hipsWorldY,
+    rightFootRx,
+  );
+
+  return {
+    hipsWorldZ,
+    hipsWorldY,
+    hipsOffsetY: hipsWorldY - HIPS_REST_Y,
+    hipsYaw,
+    hipsRoll,
+    torsoLeanOffset,
+    leftWorldZ,
+    leftWorldY,
+    rightWorldZ,
+    rightWorldY,
+    left,
+    right,
+    activeStepIndex,
+    stepPhaseU,
+    swingSide,
+  };
+}
+
 export function createEvanLegsBoots(): EvanLegsBootsRig {
   const group = new THREE.Group();
   group.name = 'Evan_LegsBoots';
@@ -558,10 +818,16 @@ export function createEvanLegsBoots(): EvanLegsBootsRig {
     group,
     materials: allMaterials,
     geometries: allGeometries,
-    applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean): number => {
+    applyPose: (
+      pose: EvanPoseId,
+      elapsedSec: number,
+      animated: boolean,
+      overrides?: EvanPoseOverrides,
+    ): number => {
       const t = animated ? elapsedSec : 0;
+      const legPose = overrides?.lowerBodyPose ?? pose;
 
-      if (pose === 'a-pose') {
+      if (legPose === 'a-pose') {
         // Symmetrical hip-width A-Pose stance; boots level on ground
         leftLeg.hipPivot.rotation.set(0, 0.04, 0.05);
         leftLeg.kneePivot.rotation.set(0, 0, 0);
@@ -573,7 +839,7 @@ export function createEvanLegsBoots(): EvanLegsBootsRig {
         return 0;
       }
 
-      if (pose === 'walk' || pose === 'pockets-walk') {
+      if (legPose === 'walk' || legPose === 'pockets-walk') {
         const walk = computeEvanWalkKinematics(elapsedSec, animated);
 
         leftLeg.hipPivot.rotation.set(walk.left.hipRx, 0.02, 0.02);
@@ -587,7 +853,21 @@ export function createEvanLegsBoots(): EvanLegsBootsRig {
         return walk.pelvisYOffset;
       }
 
-      if (pose === 'flashlight-draw') {
+      if (legPose === 'stair-descent') {
+        const stair = computeEvanStairDescentKinematics(elapsedSec, animated);
+
+        leftLeg.hipPivot.rotation.set(stair.left.hipRx, 0, 0);
+        leftLeg.kneePivot.rotation.set(stair.left.kneeRx, 0, 0);
+        leftLeg.anklePivot.rotation.set(stair.left.footRx, 0, 0);
+
+        rightLeg.hipPivot.rotation.set(stair.right.hipRx, 0, 0);
+        rightLeg.kneePivot.rotation.set(stair.right.kneeRx, 0, 0);
+        rightLeg.anklePivot.rotation.set(stair.right.footRx, 0, 0);
+
+        return 0;
+      }
+
+      if (legPose === 'flashlight-draw') {
         // Alert braced stance: left foot forward, right foot planted back
         const pulse = Math.sin(t * 1.8);
         leftLeg.hipPivot.rotation.set(-0.14, 0.08, 0.06);

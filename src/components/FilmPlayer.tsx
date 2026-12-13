@@ -4,7 +4,11 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import {
   Columns2,
   Eye,
+  Film,
   Layers,
+  Maximize2,
+  Minimize2,
+  Music,
   PanelRightClose,
   PanelRightOpen,
   Pause,
@@ -15,26 +19,27 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { SHOTS, ShotEntry, formatSecondsClock } from '../data/shotList';
+import {
+  DEFAULT_CUT_VERSION,
+  type FilmCutVersion,
+  formatSecondsClock,
+  getShotsForCutVersion,
+  mapTimeBetweenCutVersions,
+  ShotEntry,
+} from '../data/shotList';
 import { FilmAudioEngine } from '../audio/filmAudioEngine';
-import { createEvanCharacterRig, EvanCharacterRig } from '../three/character';
+import { DEFAULT_SCORE_MODE, type FilmScoreMode } from '../audio/synthwaveScoreTimeline';
+import { createFilmStageRuntime, type FilmStageRuntime } from '../three/film/filmStageRuntime';
 import {
-  createEnvBuildings,
-  createEnvPropsWeather,
-  createEnvStreetEnhanced,
-  createEnvSubway,
-  EnvBuildingsRig,
-  EnvPropsWeatherRig,
-  EnvStreetRig,
-  EnvSubwayRig,
-} from '../three/environment';
-import {
+  collectEventCuesForStep,
   collectFootstepCuesForStep,
   DEFAULT_FILM_BRIGHTNESS_PCT,
   evaluateFilmAtTime,
+  FILM_ASPECT_RATIO,
   getMaxBuiltEndSec,
   isShotBuilt,
 } from '../three/film/shotDirector';
+import { ExportMp4Modal } from './ExportMp4Modal';
 
 export type SplitCompareMode = 'live' | 'side-by-side' | 'overlay';
 
@@ -42,9 +47,6 @@ export interface FilmPlayerProps {
   onRegisterExport?: (fn: (() => void) | null) => void;
   onExportStatusChange?: (label: string | null) => void;
 }
-
-const _camPos = new THREE.Vector3();
-const _camTarget = new THREE.Vector3();
 
 function detectSoftwareWebGL(): boolean {
   const probeCanvas = document.createElement('canvas');
@@ -57,29 +59,6 @@ function detectSoftwareWebGL(): boolean {
   return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
 }
 
-function createNightReflectionProbeScene(): THREE.Scene {
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#06090e');
-
-  const skyCard = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 28),
-    new THREE.MeshBasicMaterial({ color: '#273547', side: THREE.DoubleSide }),
-  );
-  skyCard.position.set(0, 8, 0);
-  skyCard.rotation.x = Math.PI / 2;
-  envScene.add(skyCard);
-
-  const warmHorizon = new THREE.Mesh(
-    new THREE.PlaneGeometry(7, 3.2),
-    new THREE.MeshBasicMaterial({ color: '#8f5824', side: THREE.DoubleSide }),
-  );
-  warmHorizon.position.set(8, 3.5, -5);
-  warmHorizon.lookAt(0, 0, 0);
-  envScene.add(warmHorizon);
-
-  return envScene;
-}
-
 function formatClockTenths(seconds: number): string {
   const safe = Math.max(0, seconds);
   const mins = Math.floor(safe / 60);
@@ -89,6 +68,7 @@ function formatClockTenths(seconds: number): string {
 }
 
 export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlayerProps) {
+  const playerRootRef = useRef<HTMLElement | null>(null);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<FilmAudioEngine | null>(null);
 
@@ -96,35 +76,53 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [loopShot, setLoopShot] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [scoreMode, setScoreMode] = useState<FilmScoreMode>(DEFAULT_SCORE_MODE);
+  const [cutVersion, setCutVersion] = useState<FilmCutVersion>(DEFAULT_CUT_VERSION);
   const [volume, setVolume] = useState<number>(0.72);
   const [splitMode, setSplitMode] = useState<SplitCompareMode>('side-by-side');
   const [overlayOpacity, setOverlayOpacity] = useState<number>(0.45);
   const [useDofPlate, setUseDofPlate] = useState<boolean>(false);
   const [brightnessPct, setBrightnessPct] = useState<number>(DEFAULT_FILM_BRIGHTNESS_PCT);
   const [panelCollapsed, setPanelCollapsed] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [controlsVisible, setControlsVisible] = useState<boolean>(true);
   const [storyboardFailed, setStoryboardFailed] = useState<boolean>(false);
   const [contextLost, setContextLost] = useState<boolean>(false);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [mp4ModalOpen, setMp4ModalOpen] = useState<boolean>(false);
 
   const stageRootRef = useRef<THREE.Group | null>(null);
+  const stageRuntimeRef = useRef<FilmStageRuntime | null>(null);
   const requestRenderRef = useRef<(() => void) | null>(null);
   const exportTimerRef = useRef<number | null>(null);
+  const hideControlsTimerRef = useRef<number | null>(null);
+
+  const cutShots = getShotsForCutVersion(cutVersion);
+  const maxBuiltEndSec = getMaxBuiltEndSec(cutVersion);
 
   const playheadRef = useRef<number>(0);
   const isPlayingRef = useRef<boolean>(false);
   const loopShotRef = useRef<boolean>(false);
   const brightnessRef = useRef<number>(DEFAULT_FILM_BRIGHTNESS_PCT);
+  const cutVersionRef = useRef<FilmCutVersion>(DEFAULT_CUT_VERSION);
+  const maxBuiltEndRef = useRef<number>(maxBuiltEndSec);
+  const isFullscreenRef = useRef<boolean>(false);
+  const mp4ModalOpenRef = useRef<boolean>(false);
   const prevAudioShotCodeRef = useRef<string>('0a');
   const prevAudioLocalTRef = useRef<number>(0);
+  const prevMusicGlobalSecRef = useRef<number>(-0.001);
 
   playheadRef.current = playheadSec;
   isPlayingRef.current = isPlaying;
   loopShotRef.current = loopShot;
   brightnessRef.current = brightnessPct;
+  cutVersionRef.current = cutVersion;
+  maxBuiltEndRef.current = maxBuiltEndSec;
+  isFullscreenRef.current = isFullscreen;
+  mp4ModalOpenRef.current = mp4ModalOpen;
 
-  const currentEval = evaluateFilmAtTime(playheadSec, { brightnessPct });
+  const currentEval = evaluateFilmAtTime(playheadSec, { brightnessPct, cutVersion });
   const activeShot: ShotEntry = currentEval.shot;
-  const maxBuiltEndSec = getMaxBuiltEndSec();
 
   const storyboardSrc =
     useDofPlate && activeShot.dofStoryboardImage
@@ -153,30 +151,124 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
     audioRef.current?.setVolume(volume);
   }, [volume]);
 
+  useEffect(() => {
+    audioRef.current?.setScoreMode(scoreMode);
+    audioRef.current?.stepMusicPlayback(playheadRef.current, playheadRef.current, true);
+  }, [scoreMode]);
+
+  useEffect(() => {
+    audioRef.current?.setCutVersion(cutVersion);
+  }, [cutVersion]);
+
   const togglePlay = useCallback(() => {
     setIsPlaying((prev) => {
       const next = !prev;
       if (next) {
+        const activeCut = cutVersionRef.current;
+        const activeMaxEnd = maxBuiltEndRef.current;
         const current = playheadRef.current;
-        if (!loopShotRef.current && current >= maxBuiltEndSec - 0.02) {
+        if (!loopShotRef.current && current >= activeMaxEnd - 0.02) {
           playheadRef.current = 0;
           setPlayheadSec(0);
+          stageRuntimeRef.current?.resetMotionHistory();
         }
-        const startEval = evaluateFilmAtTime(playheadRef.current);
+        const startEval = evaluateFilmAtTime(playheadRef.current, { cutVersion: activeCut });
         prevAudioShotCodeRef.current = startEval.shot.code;
         prevAudioLocalTRef.current = startEval.localTimeSec;
+        prevMusicGlobalSecRef.current =
+          playheadRef.current <= 0 ? -0.001 : playheadRef.current;
         audioRef.current?.setPlaying(true);
       } else {
         audioRef.current?.setPlaying(false);
       }
       return next;
     });
-  }, [maxBuiltEndSec]);
+  }, []);
 
-  // Keyboard shortcuts: Space (Play/Pause), H (Collapse/Expand Director Drawer)
+  const exitFullscreen = useCallback(() => {
+    setIsFullscreen(false);
+    setControlsVisible(true);
+    if (document.fullscreenElement === playerRootRef.current) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (isFullscreenRef.current) {
+      exitFullscreen();
+      return;
+    }
+    setIsFullscreen(true);
+    setControlsVisible(true);
+    const el = playerRootRef.current;
+    if (el && typeof el.requestFullscreen === 'function') {
+      void el.requestFullscreen().catch(() => {
+        // Theater-mode fixed overlay stays active if iframe permissions block native fullscreen
+      });
+    }
+  }, [exitFullscreen]);
+
+  const wakeControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideControlsTimerRef.current !== null) {
+      window.clearTimeout(hideControlsTimerRef.current);
+      hideControlsTimerRef.current = null;
+    }
+    if (isFullscreenRef.current && isPlayingRef.current) {
+      hideControlsTimerRef.current = window.setTimeout(() => {
+        setControlsVisible(false);
+      }, 2200);
+    }
+  }, []);
+
+  useEffect(() => {
+    let hadNativeFullscreen = false;
+    const handleFsChange = () => {
+      const active = document.fullscreenElement === playerRootRef.current;
+      if (active) {
+        hadNativeFullscreen = true;
+        setIsFullscreen(true);
+        setControlsVisible(true);
+      } else if (hadNativeFullscreen) {
+        hadNativeFullscreen = false;
+        setIsFullscreen(false);
+        setControlsVisible(true);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      if (document.fullscreenElement === playerRootRef.current) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hideControlsTimerRef.current !== null) {
+      window.clearTimeout(hideControlsTimerRef.current);
+      hideControlsTimerRef.current = null;
+    }
+    if (!isFullscreen || !isPlaying) {
+      setControlsVisible(true);
+      return;
+    }
+    hideControlsTimerRef.current = window.setTimeout(() => {
+      setControlsVisible(false);
+    }, 2200);
+    return () => {
+      if (hideControlsTimerRef.current !== null) {
+        window.clearTimeout(hideControlsTimerRef.current);
+        hideControlsTimerRef.current = null;
+      }
+    };
+  }, [isFullscreen, isPlaying]);
+
+  // Keyboard shortcuts: Space (Play/Pause), F (Fullscreen), Esc (Exit), H (Notes Drawer)
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (mp4ModalOpenRef.current) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -184,16 +276,33 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
       ) {
         return;
       }
-      if (event.key === 'h' || event.key === 'H') {
+      if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        toggleFullscreen();
+      } else if (event.key === 'Escape' && isFullscreenRef.current) {
+        exitFullscreen();
+      } else if ((event.key === 'h' || event.key === 'H') && !isFullscreenRef.current) {
         setPanelCollapsed((prev) => !prev);
       } else if (event.code === 'Space') {
         event.preventDefault();
         togglePlay();
+        if (isFullscreenRef.current) {
+          wakeControls();
+        }
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [togglePlay]);
+  }, [togglePlay, toggleFullscreen, exitFullscreen, wakeControls]);
+
+  const handleOpenMp4Export = () => {
+    if (isPlayingRef.current) {
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      audioRef.current?.setPlaying(false);
+    }
+    setMp4ModalOpen(true);
+  };
 
   // Three.js cinema stage lifecycle
   useEffect(() => {
@@ -241,176 +350,32 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#040609');
-    scene.fog = new THREE.FogExp2('#040609', 0.038);
-
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const probeScene = createNightReflectionProbeScene();
-    const envTex = pmremGenerator.fromScene(probeScene, 0.04).texture;
-    scene.environment = envTex;
-    scene.environmentIntensity = 0.34;
-    probeScene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        (obj.material as THREE.Material).dispose();
-      }
+    const stageRuntime = createFilmStageRuntime({
+      renderer,
+      width,
+      height,
+      enableShadows: !isSoftwareGl,
+      enablePostProcessing: !isSoftwareGl,
+      shadowMapSize: 1024,
     });
-    pmremGenerator.dispose();
-
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.15, 95);
-
-    const keyLight = new THREE.DirectionalLight('#6f87a6', 0.55);
-    keyLight.target.position.set(0, 0, -5);
-    scene.add(keyLight.target);
-    keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 4;
-    keyLight.shadow.camera.far = 65;
-    keyLight.shadow.camera.left = -22;
-    keyLight.shadow.camera.right = 22;
-    keyLight.shadow.camera.top = 22;
-    keyLight.shadow.camera.bottom = -22;
-    keyLight.shadow.bias = -0.0006;
-    scene.add(keyLight);
-
-    const hemiLight = new THREE.HemisphereLight('#1b2838', '#040608', 0.42);
-    scene.add(hemiLight);
-
-    const crossFillLight = new THREE.DirectionalLight('#364d68', 0.24);
-    crossFillLight.position.set(-4, 18, -8);
-    crossFillLight.target.position.set(2, 2, -4);
-    scene.add(crossFillLight.target);
-    scene.add(crossFillLight);
-
-    const rimLight = new THREE.DirectionalLight('#416178', 0.2);
-    rimLight.position.set(3, 16, 12);
-    scene.add(rimLight);
-
-    const stageRoot = new THREE.Group();
-    stageRoot.name = 'SubwayCall_FilmStage';
-    stageRootRef.current = stageRoot;
-    scene.add(stageRoot);
-
-    const streetRig: EnvStreetRig = createEnvStreetEnhanced();
-    const buildingsRig: EnvBuildingsRig = createEnvBuildings();
-    const subwayRig: EnvSubwayRig = createEnvSubway();
-    const propsWeatherRig: EnvPropsWeatherRig = createEnvPropsWeather();
-    const evanRig: EvanCharacterRig = createEvanCharacterRig();
-    evanRig.setActivePart('assembled');
-    evanRig.root.visible = false;
-
-    stageRoot.add(
-      streetRig.group,
-      buildingsRig.group,
-      subwayRig.group,
-      propsWeatherRig.group,
-      evanRig.root,
-    );
-
-    // Cache practical lights for per-shot exposure multipliers without altering environment modules
-    let heroLampLight: THREE.PointLight | null = null;
-    const recedingLampLights: THREE.PointLight[] = [];
-    const subwayLights: THREE.PointLight[] = [];
-
-    propsWeatherRig.group.traverse((obj) => {
-      if (obj instanceof THREE.PointLight) {
-        if (obj.name === 'Env_HeroStreetlampLight') {
-          heroLampLight = obj;
-        } else if (obj.name.startsWith('Env_RecedingStreetlampLight_')) {
-          recedingLampLights.push(obj);
-        }
-      }
-    });
-    subwayRig.group.traverse((obj) => {
-      if (obj instanceof THREE.PointLight) {
-        subwayLights.push(obj);
-      }
-    });
-
-    let lastEvanExpression: string | null = null;
-    let lastEvanOpacity = -1;
+    stageRootRef.current = stageRuntime.stageRoot;
+    stageRuntimeRef.current = stageRuntime;
 
     const applyEvaluation = (t: number) => {
-      const ev = evaluateFilmAtTime(t, { brightnessPct: brightnessRef.current });
-
-      // Camera
-      _camPos.set(...ev.camera.position);
-      _camTarget.set(...ev.camera.target);
-      camera.position.copy(_camPos);
-      camera.lookAt(_camTarget);
-      if (
-        camera.fov !== ev.camera.fov ||
-        camera.near !== ev.camera.near ||
-        camera.far !== ev.camera.far
-      ) {
-        camera.fov = ev.camera.fov;
-        camera.near = ev.camera.near;
-        camera.far = ev.camera.far;
-        camera.updateProjectionMatrix();
-      }
-
-      // Scene Lighting & Fog
-      if (scene.background instanceof THREE.Color) {
-        scene.background.set(ev.lighting.backgroundHex);
-      }
-      if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.set(ev.lighting.fogHex);
-        scene.fog.density = ev.lighting.fogDensity;
-      }
-      renderer.toneMappingExposure = ev.lighting.exposure;
-      scene.environmentIntensity = ev.lighting.envIntensity;
-
-      keyLight.color.set(ev.lighting.keyColor);
-      keyLight.intensity = ev.lighting.keyIntensity;
-      keyLight.position.set(...ev.lighting.keyPosition);
-      hemiLight.color.set(ev.lighting.hemiSky);
-      hemiLight.groundColor.set(ev.lighting.hemiGround);
-      hemiLight.intensity = ev.lighting.hemiIntensity;
-      crossFillLight.color.set(ev.lighting.crossFillColor);
-      crossFillLight.intensity = ev.lighting.crossFillIntensity;
-      rimLight.color.set(ev.lighting.rimColor);
-      rimLight.intensity = ev.lighting.rimIntensity;
-
-      // Environment Rigs & Weather
-      const weatherTime = ev.weather.elapsedSec;
-      subwayRig.update(weatherTime, 'night-ambient');
-      propsWeatherRig.update(weatherTime, 'night-ambient');
-
-      if (heroLampLight) {
-        heroLampLight.intensity *= ev.lighting.heroLampMultiplier;
-      }
-      for (const light of recedingLampLights) {
-        light.intensity *= ev.lighting.recedingLampMultiplier;
-      }
-      for (const light of subwayLights) {
-        light.intensity *= ev.lighting.subwayGlowMultiplier;
-      }
-
-      // Evan visibility, mist emergence opacity & pose
-      const renderEvanVisible = ev.evan.visible && ev.evan.opacity > 0.002;
-      evanRig.root.visible = renderEvanVisible;
-      if (!renderEvanVisible) {
-        lastEvanOpacity = -1;
-      } else {
-        evanRig.root.position.set(...ev.evan.position);
-        evanRig.root.rotation.set(0, ev.evan.rotationY, 0);
-        if (lastEvanExpression !== ev.evan.expression) {
-          evanRig.setExpression(ev.evan.expression);
-          lastEvanExpression = ev.evan.expression;
-        }
-        if (Math.abs(lastEvanOpacity - ev.evan.opacity) > 0.001) {
-          evanRig.setOpacity(ev.evan.opacity);
-          lastEvanOpacity = ev.evan.opacity;
-        }
-        evanRig.applyPose(ev.evan.pose, ev.localTimeSec, ev.evan.animated);
-      }
+      const ev = stageRuntime.applyEvaluation(
+        t,
+        brightnessRef.current,
+        cutVersionRef.current,
+      );
+      mount.style.transform = ev.camera.mirrorX ? 'scaleX(-1)' : '';
+      audioRef.current?.setTunnelAmbience(ev.audio);
+      audioRef.current?.stepMusicPlayback(t, t, true);
     };
 
     applyEvaluation(playheadRef.current);
 
     if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
+      stageRuntime.compileInitial();
     }
 
     let frameId = 0;
@@ -455,40 +420,85 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
         lastPerf = now;
 
         if (isPlayingRef.current) {
+          const activeCut = cutVersionRef.current;
+          const activeMaxEnd = maxBuiltEndRef.current;
           const prevT = playheadRef.current;
-          const active = evaluateFilmAtTime(prevT).shot;
+          const active = evaluateFilmAtTime(prevT, { cutVersion: activeCut }).shot;
           let nextT = prevT + delta;
+          let wrapped = false;
 
           if (loopShotRef.current) {
             if (nextT >= active.endSec) {
               nextT = active.startSec + ((nextT - active.startSec) % active.durationSec);
+              wrapped = true;
             }
-          } else if (nextT >= maxBuiltEndSec) {
-            nextT = maxBuiltEndSec;
+          } else if (nextT >= activeMaxEnd) {
+            nextT = activeMaxEnd;
             isPlayingRef.current = false;
             setIsPlaying(false);
             audioRef.current?.setPlaying(false);
           }
 
-          const nextEval = evaluateFilmAtTime(nextT);
+          const nextEval = evaluateFilmAtTime(nextT, { cutVersion: activeCut });
           const cues = collectFootstepCuesForStep(
             prevAudioShotCodeRef.current,
             prevAudioLocalTRef.current,
             nextEval.shot.code,
             nextEval.localTimeSec,
+            activeCut,
           );
           for (const cue of cues) {
-            audioRef.current?.triggerWetFootstep(cue.gain, cue.pan);
+            if (cue.kind === 'splash') {
+              audioRef.current?.triggerPuddleSplashStep(cue.gain, cue.pan);
+            } else if (cue.kind === 'stair-echo') {
+              audioRef.current?.triggerStairFootstep(cue.gain, cue.pan);
+            } else {
+              audioRef.current?.triggerWetFootstep(cue.gain, cue.pan);
+            }
           }
+          const eventCues = collectEventCuesForStep(
+            prevAudioShotCodeRef.current,
+            prevAudioLocalTRef.current,
+            nextEval.shot.code,
+            nextEval.localTimeSec,
+            activeCut,
+          );
+          for (const evCue of eventCues) {
+            if (evCue.kind === 'first-call') {
+              audioRef.current?.triggerFirstCall(evCue.pan ?? -0.35);
+            } else if (evCue.kind === 'second-call') {
+              audioRef.current?.triggerSecondCall(evCue.pan ?? -0.3);
+            } else if (evCue.kind === 'tense-breath') {
+              audioRef.current?.triggerTenseBreath(evCue.pan ?? 0);
+            } else if (evCue.kind === 'pocket-brush') {
+              audioRef.current?.triggerPocketReachFoley(evCue.pan ?? 0.08, 'brush');
+            } else if (evCue.kind === 'pocket-rustle') {
+              audioRef.current?.triggerPocketReachFoley(evCue.pan ?? 0.08, 'zipper');
+            } else if (evCue.kind === 'flashlight-rustle') {
+              audioRef.current?.triggerFlashlightDrawRustle(evCue.pan ?? 0.08);
+            } else if (evCue.kind === 'flashlight-click') {
+              audioRef.current?.triggerFlashlightClick(evCue.pan ?? -0.15);
+            }
+          }
+          audioRef.current?.stepMusicPlayback(
+            prevMusicGlobalSecRef.current,
+            nextT,
+            wrapped,
+          );
           prevAudioShotCodeRef.current = nextEval.shot.code;
           prevAudioLocalTRef.current = nextEval.localTimeSec;
+          prevMusicGlobalSecRef.current = wrapped
+            ? active.startSec <= 0
+              ? -0.001
+              : active.startSec - 0.001
+            : nextT;
 
           playheadRef.current = nextT;
           setPlayheadSec(nextT);
         }
 
         applyEvaluation(playheadRef.current);
-        renderer.render(scene, camera);
+        stageRuntime.renderCurrent();
 
         const done = () => {
           renderBusy = false;
@@ -512,10 +522,8 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
       const entry = entries[0];
       if (!entry || disposed) return;
       const nextW = Math.max(Math.floor(entry.contentRect.width), 240);
-      const nextH = Math.max(Math.floor(entry.contentRect.height), 200);
-      camera.aspect = nextW / nextH;
-      camera.updateProjectionMatrix();
-      renderer.setSize(nextW, nextH);
+      const nextH = Math.max(Math.floor(entry.contentRect.height), 102);
+      stageRuntime.resize(nextW, nextH);
       requestRender();
     });
     resizeObserver.observe(mount);
@@ -530,21 +538,17 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
 
-      evanRig.dispose();
-      streetRig.dispose();
-      buildingsRig.dispose();
-      subwayRig.dispose();
-      propsWeatherRig.dispose();
+      stageRuntime.dispose();
+      stageRuntimeRef.current = null;
       stageRootRef.current = null;
       requestRenderRef.current = null;
-      envTex.dispose();
       renderer.dispose();
     };
-  }, [maxBuiltEndSec]);
+  }, []);
 
   useEffect(() => {
     requestRenderRef.current?.();
-  }, [playheadSec, isPlaying, splitMode, brightnessPct]);
+  }, [playheadSec, isPlaying, splitMode, brightnessPct, cutVersion]);
 
   const setExportFeedback = (label: string | null) => {
     if (exportTimerRef.current) {
@@ -602,45 +606,121 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
     };
   }, [onRegisterExport]);
 
+  const handleSwitchCutVersion = (nextCut: FilmCutVersion) => {
+    const prevCut = cutVersionRef.current;
+    if (nextCut === prevCut) return;
+    const mappedT = mapTimeBetweenCutVersions(playheadRef.current, prevCut, nextCut);
+    const mappedEval = evaluateFilmAtTime(mappedT, {
+      brightnessPct: brightnessRef.current,
+      cutVersion: nextCut,
+    });
+    cutVersionRef.current = nextCut;
+    playheadRef.current = mappedT;
+    prevAudioShotCodeRef.current = mappedEval.shot.code;
+    prevAudioLocalTRef.current = mappedEval.localTimeSec;
+    prevMusicGlobalSecRef.current = mappedT <= 0 ? -0.001 : mappedT;
+    stageRuntimeRef.current?.resetMotionHistory();
+    audioRef.current?.setCutVersion(nextCut);
+    audioRef.current?.stepMusicPlayback(mappedT <= 0 ? -0.001 : mappedT, mappedT, true);
+    setCutVersion(nextCut);
+    setPlayheadSec(mappedT);
+    requestRenderRef.current?.();
+  };
+
   const handleSelectShot = (shot: ShotEntry) => {
     if (!isShotBuilt(shot.code)) return;
+    stageRuntimeRef.current?.resetMotionHistory();
     playheadRef.current = shot.startSec;
     prevAudioShotCodeRef.current = shot.code;
     prevAudioLocalTRef.current = 0;
+    prevMusicGlobalSecRef.current = shot.startSec <= 0 ? -0.001 : shot.startSec;
     setPlayheadSec(shot.startSec);
     requestRenderRef.current?.();
   };
 
   const handleScrub = (nextSec: number) => {
-    const scrubEval = evaluateFilmAtTime(nextSec);
+    const scrubEval = evaluateFilmAtTime(nextSec, { cutVersion: cutVersionRef.current });
+    stageRuntimeRef.current?.resetMotionHistory();
     playheadRef.current = nextSec;
     prevAudioShotCodeRef.current = scrubEval.shot.code;
     prevAudioLocalTRef.current = scrubEval.localTimeSec;
+    prevMusicGlobalSecRef.current = nextSec <= 0 ? -0.001 : nextSec;
     setPlayheadSec(nextSec);
     requestRenderRef.current?.();
   };
 
   const handleResetShot = () => {
+    stageRuntimeRef.current?.resetMotionHistory();
     playheadRef.current = activeShot.startSec;
     prevAudioShotCodeRef.current = activeShot.code;
     prevAudioLocalTRef.current = 0;
+    prevMusicGlobalSecRef.current = activeShot.startSec <= 0 ? -0.001 : activeShot.startSec;
     setPlayheadSec(activeShot.startSec);
     requestRenderRef.current?.();
   };
 
   return (
     <section
+      ref={playerRootRef}
       aria-label="Subway Call Film Player"
-      className="flex flex-1 flex-col min-h-0 w-full h-full overflow-hidden bg-[#050505]"
+      onPointerMove={isFullscreen ? wakeControls : undefined}
+      onPointerDown={isFullscreen ? wakeControls : undefined}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#050505] select-none'
+          : 'flex flex-1 flex-col min-h-0 w-full h-full overflow-hidden bg-[#050505]'
+      }
     >
       {/* Main Cinema Area + Collapsible Director Notes */}
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
         {/* Cinema Viewport + Storyboard Split-Compare */}
         <div className="relative flex flex-1 min-w-0 min-h-0 bg-[#050505]">
-          <div className="relative flex-1 min-w-0 min-h-0">
-            <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
+          <div
+            onClick={
+              isFullscreen
+                ? () => {
+                    togglePlay();
+                    wakeControls();
+                  }
+                : undefined
+            }
+            className={`relative flex flex-1 min-w-0 min-h-0 items-center justify-center overflow-hidden bg-[#050505] [container-type:size] ${
+              isFullscreen && !controlsVisible ? 'cursor-none' : isFullscreen ? 'cursor-pointer' : ''
+            }`}
+          >
+            <div
+              ref={canvasMountRef}
+              aria-label="21:9 Cinema Viewport"
+              className="relative w-[min(100cqw,calc(100cqh*21/9))] h-[min(100cqh,calc(100cqw*9/21))] bg-black"
+            />
 
-            {splitMode === 'overlay' && !storyboardFailed && (
+            {currentEval.subtitle && currentEval.subtitle.opacity > 0.002 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute z-10 w-[min(100cqw,calc(100cqh*21/9))] h-[min(100cqh,calc(100cqw*9/21))] [container-type:size] flex items-end justify-center pb-[7.5%]"
+              >
+                <span
+                  style={{
+                    opacity: currentEval.subtitle.opacity,
+                    textShadow:
+                      '0 2px 12px rgba(0, 0, 0, 0.85), 0 0 4px rgba(0, 0, 0, 0.9)',
+                  }}
+                  className="font-sans text-[clamp(12px,3.15cqh,36px)] font-medium tracking-[0.04em] text-[#f4f4f8]/95 select-none"
+                >
+                  {currentEval.subtitle.text}
+                </span>
+              </div>
+            )}
+
+            {currentEval.masterFade < 0.999 && (
+              <div
+                aria-hidden="true"
+                style={{ opacity: 1 - currentEval.masterFade }}
+                className="pointer-events-none absolute inset-0 z-10 bg-black"
+              />
+            )}
+
+            {!isFullscreen && splitMode === 'overlay' && !storyboardFailed && (
               <img
                 src={storyboardSrc}
                 alt={`Overlay storyboard reference for Shot ${activeShot.code}`}
@@ -665,7 +745,7 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
             )}
           </div>
 
-          {splitMode === 'side-by-side' && (
+          {!isFullscreen && splitMode === 'side-by-side' && (
             <div
               aria-label="Accepted storyboard comparison"
               className="flex flex-1 min-w-0 min-h-0 flex-col border-t md:border-t-0 md:border-l border-zinc-800/80 bg-[#07090c]"
@@ -708,7 +788,7 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
             </div>
           )}
 
-          {panelCollapsed && (
+          {!isFullscreen && panelCollapsed && (
             <button
               type="button"
               onClick={() => setPanelCollapsed(false)}
@@ -723,7 +803,7 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
         </div>
 
         {/* Collapsible Right Director Notes Drawer */}
-        {!panelCollapsed && (
+        {!isFullscreen && !panelCollapsed && (
           <aside
             aria-label="Director shot notes"
             className="w-full md:w-[320px] shrink-0 border-t md:border-t-0 md:border-l border-zinc-800/80 bg-[#0b0d10] flex flex-col max-h-[38vh] md:max-h-none"
@@ -800,7 +880,17 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
       </div>
 
       {/* Docked Bottom Transport & 20-Shot Strip */}
-      <div className="shrink-0 border-t border-zinc-800/80 bg-[#0b0d10] px-4 py-2.5 space-y-2">
+      <div
+        className={
+          isFullscreen
+            ? `absolute inset-x-0 bottom-0 z-30 border-t border-zinc-800/80 bg-[#0b0d10]/95 px-4 py-2.5 space-y-2 transition-all duration-200 ${
+                controlsVisible
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 translate-y-2 pointer-events-none'
+              }`
+            : 'shrink-0 border-t border-zinc-800/80 bg-[#0b0d10] px-4 py-2.5 space-y-2'
+        }
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Playback Controls + Scrubber */}
           <div className="flex items-center gap-2.5 flex-1 min-w-[260px]">
@@ -843,7 +933,10 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
             </button>
 
             <span className="font-mono tabular-nums text-xs text-zinc-200 whitespace-nowrap shrink-0 px-1">
-              {formatClockTenths(playheadSec)} / {formatSecondsClock(maxBuiltEndSec)}
+              {formatClockTenths(playheadSec)} /{' '}
+              {Number.isInteger(maxBuiltEndSec)
+                ? formatSecondsClock(maxBuiltEndSec)
+                : formatClockTenths(maxBuiltEndSec)}
             </span>
 
             <input
@@ -893,6 +986,86 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
               }}
               className="w-20 accent-[#2dd4bf] cursor-pointer"
             />
+
+            <div
+              role="group"
+              aria-label="Film cut version"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800/90 bg-[#050505] p-0.5 shrink-0"
+            >
+              {(
+                [
+                  {
+                    id: 'original',
+                    label: 'Original',
+                    title: 'Original edit timing (2:17.0)',
+                  },
+                  {
+                    id: 'beat-timed',
+                    label: 'Beat-Timed',
+                    title: 'Beat-aligned cuts locked to 80 / 120 BPM OST (2:16.5)',
+                  },
+                ] as const
+              ).map((option) => {
+                const active = cutVersion === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => handleSwitchCutVersion(option.id)}
+                    aria-pressed={active}
+                    title={option.title}
+                    className={`rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#2dd4bf] text-[#050505]'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Film score mode"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800/90 bg-[#050505] p-0.5 shrink-0"
+            >
+              <Music className="ml-1.5 mr-0.5 h-3.5 w-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+              {(
+                [
+                  {
+                    id: 'dynamic',
+                    label: 'Dynamic',
+                    title:
+                      cutVersion === 'beat-timed'
+                        ? 'Somber Dark until flashlight click (1:52.5), then Katana Synthwave (default)'
+                        : 'Somber Dark until flashlight click (1:53.3), then Katana Synthwave (default)',
+                  },
+                  { id: 'somber-dark', label: 'Somber', title: 'Somber Dark 80 BPM score' },
+                  { id: 'synthwave', label: 'Synthwave', title: 'Katana Synthwave 120 BPM score' },
+                  { id: 'off', label: 'Off', title: 'Ambience and foley only' },
+                ] as const
+              ).map((option) => {
+                const active = scoreMode === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setScoreMode(option.id)}
+                    aria-pressed={active}
+                    title={option.title}
+                    className={`rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#2dd4bf] text-[#050505]'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Scene Brightness Calibration */}
@@ -923,42 +1096,44 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
             />
           </div>
 
-          {/* Split-Compare Segmented Toggle */}
+          {/* Split-Compare Segmented Toggle & Fullscreen */}
           <div className="flex items-center gap-2 shrink-0">
-            <div
-              role="group"
-              aria-label="Storyboard split-compare mode"
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800/90 bg-[#050505] p-0.5"
-            >
-              {(
-                [
-                  { id: 'live', label: 'Live 3D', icon: Eye },
-                  { id: 'side-by-side', label: 'Side-by-Side', icon: Columns2 },
-                  { id: 'overlay', label: 'Overlay Blend', icon: Layers },
-                ] as const
-              ).map((mode) => {
-                const Icon = mode.icon;
-                const active = splitMode === mode.id;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setSplitMode(mode.id)}
-                    aria-pressed={active}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-[#2dd4bf] text-[#050505]'
-                        : 'text-zinc-400 hover:text-zinc-100'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {mode.label}
-                  </button>
-                );
-              })}
-            </div>
+            {!isFullscreen && (
+              <div
+                role="group"
+                aria-label="Storyboard split-compare mode"
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800/90 bg-[#050505] p-0.5"
+              >
+                {(
+                  [
+                    { id: 'live', label: 'Live 3D', icon: Eye },
+                    { id: 'side-by-side', label: 'Side-by-Side', icon: Columns2 },
+                    { id: 'overlay', label: 'Overlay Blend', icon: Layers },
+                  ] as const
+                ).map((mode) => {
+                  const Icon = mode.icon;
+                  const active = splitMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setSplitMode(mode.id)}
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-[#2dd4bf] text-[#050505]'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-            {splitMode === 'overlay' && (
+            {!isFullscreen && splitMode === 'overlay' && (
               <div className="flex items-center gap-1.5">
                 <span className="font-mono tabular-nums text-[11px] text-zinc-400">
                   {Math.round(overlayOpacity * 100)}%
@@ -975,6 +1150,36 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
                 />
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={handleOpenMp4Export}
+              title="Export full 2:17 film as 2520×1080 24 fps MP4"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#12151a] px-2.5 py-1.5 text-xs font-medium text-zinc-100 hover:border-[#2dd4bf] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Film className="h-3.5 w-3.5 text-[#2dd4bf]" aria-hidden="true" />
+              Export 1080p MP4
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-pressed={isFullscreen}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen player'}
+              title={isFullscreen ? 'Exit fullscreen (F / Esc)' : 'Fullscreen player (F)'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isFullscreen
+                  ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
+                  : 'border-zinc-800 bg-[#12151a] text-zinc-200 hover:border-zinc-700'
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {isFullscreen ? 'Exit' : 'Fullscreen'}
+            </button>
           </div>
         </div>
 
@@ -984,7 +1189,7 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
           aria-label="Film shot sequence"
           className="flex items-center gap-1 overflow-x-auto pb-0.5"
         >
-          {SHOTS.map((shot) => {
+          {cutShots.map((shot) => {
             const built = isShotBuilt(shot.code);
             const active = shot.code === activeShot.code;
             return (
@@ -1014,6 +1219,16 @@ export function FilmPlayer({ onRegisterExport, onExportStatusChange }: FilmPlaye
           })}
         </div>
       </div>
+
+      <ExportMp4Modal
+        open={mp4ModalOpen}
+        brightnessPct={brightnessPct}
+        audioVolume={volume}
+        isMuted={isMuted}
+        scoreMode={scoreMode}
+        cutVersion={cutVersion}
+        onClose={() => setMp4ModalOpen(false)}
+      />
     </section>
   );
 }

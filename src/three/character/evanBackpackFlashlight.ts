@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 
+export interface EvanFlashlightBeamParams {
+  beamIntensity: number;
+  glareIntensity: number;
+}
+
 export interface EvanBackpackFlashlightRig {
   backpackGroup: THREE.Group;
   flashlightGroup: THREE.Group;
   sideHolsterAnchor: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
   geometries: THREE.BufferGeometry[];
+  setFlashlightBeam: (params: EvanFlashlightBeamParams) => void;
   setWireframe: (enabled: boolean) => void;
   dispose: () => void;
 }
@@ -440,6 +446,80 @@ function createFlashlightGeometry(): THREE.BufferGeometry {
   return finalizeMultiGroupGeometry(buckets);
 }
 
+function createBeamGradientTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  // Open cylinder UV v=1 at apex (+Y before rotation, lens end) and v=0 at wide end
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0.0, 'rgba(255, 249, 232, 0.98)');
+  grad.addColorStop(0.18, 'rgba(255, 243, 212, 0.65)');
+  grad.addColorStop(0.55, 'rgba(255, 234, 192, 0.22)');
+  grad.addColorStop(1.0, 'rgba(255, 226, 175, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createGlareHaloTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const cx = 64;
+  const cy = 64;
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 62);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+  grad.addColorStop(0.14, 'rgba(255, 250, 230, 0.95)');
+  grad.addColorStop(0.32, 'rgba(255, 238, 198, 0.36)');
+  grad.addColorStop(0.58, 'rgba(255, 230, 180, 0.10)');
+  grad.addColorStop(0.7, 'rgba(255, 244, 214, 0.24)');
+  grad.addColorStop(0.8, 'rgba(255, 232, 188, 0.07)');
+  grad.addColorStop(1.0, 'rgba(255, 232, 188, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createGlareStreakTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0.0, 'rgba(255, 238, 200, 0.0)');
+  grad.addColorStop(0.28, 'rgba(255, 242, 210, 0.22)');
+  grad.addColorStop(0.5, 'rgba(255, 253, 242, 0.95)');
+  grad.addColorStop(0.72, 'rgba(255, 242, 210, 0.22)');
+  grad.addColorStop(1.0, 'rgba(255, 238, 200, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 32);
+
+  // Soft vertical falloff so the horizontal flare tapers cleanly
+  ctx.globalCompositeOperation = 'destination-in';
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 32);
+  vGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+  vGrad.addColorStop(0.5, 'rgba(0, 0, 0, 1.0)');
+  vGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 256, 32);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function createEvanBackpackFlashlight(): EvanBackpackFlashlightRig {
   const backpackGroup = new THREE.Group();
   backpackGroup.name = 'Evan_Backpack';
@@ -528,7 +608,162 @@ export function createEvanBackpackFlashlight(): EvanBackpackFlashlightRig {
   flashlightGroup.add(flashlightMesh);
   sideHolsterAnchor.add(flashlightGroup);
 
-  const allGeometries = [backpackGeo, flashlightGeo];
+  // Volumetric cone, SpotLight, and glare halo/streak (castShadow = false for smooth SwiftShader playback)
+  const beamGroup = new THREE.Group();
+  beamGroup.name = 'Evan_FlashlightBeamRig';
+  beamGroup.userData.ignoreOpacitySync = true;
+  beamGroup.visible = false;
+  flashlightGroup.add(beamGroup);
+
+  const beamSpotTarget = new THREE.Object3D();
+  beamSpotTarget.name = 'Evan_FlashlightSpotTarget';
+  beamSpotTarget.position.set(0, 0, 3.0);
+  flashlightGroup.add(beamSpotTarget);
+
+  const beamSpotLight = new THREE.SpotLight('#fff1d4', 0, 15.0, Math.PI * 0.22, 0.56, 1.35);
+  beamSpotLight.name = 'Evan_FlashlightSpotLight';
+  beamSpotLight.castShadow = false;
+  beamSpotLight.position.set(0, 0, 0.08);
+  beamSpotLight.target = beamSpotTarget;
+  beamGroup.add(beamSpotLight);
+
+  const beamTex = createBeamGradientTexture();
+  const haloTex = createGlareHaloTexture();
+  const streakTex = createGlareStreakTexture();
+  const beamTextures: THREE.Texture[] = [beamTex, haloTex, streakTex].filter(
+    (t): t is THREE.CanvasTexture => t !== null,
+  );
+
+  // CylinderGeometry(rTop=0.022, rBot=0.92) rotated -PI/2 around X puts +Y (rTop) at -Z and -Y (rBot) at +Z
+  // Wait: around +X, +Y rotates toward +Z for +PI/2 and toward -Z for -PI/2.
+  // So rotateX(-PI/2) puts +Y -> -Z (narrow apex near lens) and -Y -> +Z (wide cone away from lens)!
+  const outerConeLen = 4.4;
+  const outerConeGeo = new THREE.CylinderGeometry(0.022, 0.94, outerConeLen, 16, 1, true);
+  outerConeGeo.rotateX(-Math.PI / 2);
+  outerConeGeo.translate(0, 0, 0.076 + outerConeLen * 0.5);
+
+  const innerConeLen = 3.5;
+  const innerConeGeo = new THREE.CylinderGeometry(0.016, 0.44, innerConeLen, 14, 1, true);
+  innerConeGeo.rotateX(-Math.PI / 2);
+  innerConeGeo.translate(0, 0, 0.076 + innerConeLen * 0.5);
+
+  const outerConeMat = new THREE.MeshBasicMaterial({
+    name: 'Evan_FlashlightBeamOuter_Mat',
+    color: '#fff4dc',
+    ...(beamTex ? { map: beamTex } : {}),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  outerConeMat.userData.ignoreOpacitySync = true;
+
+  const innerConeMat = new THREE.MeshBasicMaterial({
+    name: 'Evan_FlashlightBeamInner_Mat',
+    color: '#fffbeb',
+    ...(beamTex ? { map: beamTex } : {}),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  innerConeMat.userData.ignoreOpacitySync = true;
+
+  const outerConeMesh = new THREE.Mesh(outerConeGeo, outerConeMat);
+  outerConeMesh.name = 'Evan_FlashlightVolumetricOuterCone';
+  outerConeMesh.userData.ignoreOpacitySync = true;
+  outerConeMesh.castShadow = false;
+  outerConeMesh.receiveShadow = false;
+  outerConeMesh.renderOrder = 8;
+
+  const innerConeMesh = new THREE.Mesh(innerConeGeo, innerConeMat);
+  innerConeMesh.name = 'Evan_FlashlightVolumetricInnerCone';
+  innerConeMesh.userData.ignoreOpacitySync = true;
+  innerConeMesh.castShadow = false;
+  innerConeMesh.receiveShadow = false;
+  innerConeMesh.renderOrder = 9;
+
+  beamGroup.add(outerConeMesh, innerConeMesh);
+
+  const glareHaloMat = new THREE.SpriteMaterial({
+    name: 'Evan_FlashlightGlareHalo_Mat',
+    color: '#fff8e6',
+    ...(haloTex ? { map: haloTex } : {}),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+  });
+  glareHaloMat.userData.ignoreOpacitySync = true;
+  const glareHaloSprite = new THREE.Sprite(glareHaloMat);
+  glareHaloSprite.name = 'Evan_FlashlightGlareHalo';
+  glareHaloSprite.userData.ignoreOpacitySync = true;
+  glareHaloSprite.position.set(0, 0, 0.088);
+  glareHaloSprite.scale.set(0.52, 0.52, 1);
+  glareHaloSprite.renderOrder = 10;
+
+  const glareStreakMat = new THREE.SpriteMaterial({
+    name: 'Evan_FlashlightGlareStreak_Mat',
+    color: '#fffbef',
+    ...(streakTex ? { map: streakTex } : {}),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+  });
+  glareStreakMat.userData.ignoreOpacitySync = true;
+  const glareStreakSprite = new THREE.Sprite(glareStreakMat);
+  glareStreakSprite.name = 'Evan_FlashlightGlareStreak';
+  glareStreakSprite.userData.ignoreOpacitySync = true;
+  glareStreakSprite.position.set(0, 0, 0.09);
+  glareStreakSprite.scale.set(1.38, 0.18, 1);
+  glareStreakSprite.renderOrder = 11;
+
+  beamGroup.add(glareHaloSprite, glareStreakSprite);
+
+  const allGeometries = [backpackGeo, flashlightGeo, outerConeGeo, innerConeGeo];
+  const beamMaterials: THREE.Material[] = [
+    outerConeMat,
+    innerConeMat,
+    glareHaloMat,
+    glareStreakMat,
+  ];
+
+  const setFlashlightBeam = ({ beamIntensity, glareIntensity }: EvanFlashlightBeamParams) => {
+    const beam = Math.max(0, Math.min(2, beamIntensity));
+    const glare = Math.max(0, Math.min(2, glareIntensity));
+    const active = beam > 0.002 || glare > 0.002;
+
+    beamGroup.visible = active;
+    if (!active) {
+      flashLensMat.emissive.set('#000000');
+      flashLensMat.emissiveIntensity = 0;
+      beamSpotLight.intensity = 0;
+      outerConeMat.opacity = 0;
+      innerConeMat.opacity = 0;
+      glareHaloMat.opacity = 0;
+      glareStreakMat.opacity = 0;
+      glareHaloSprite.visible = false;
+      glareStreakSprite.visible = false;
+      return;
+    }
+
+    flashLensMat.emissive.set('#fff6d6');
+    flashLensMat.emissiveIntensity = Math.max(beam, glare) * 3.8;
+    beamSpotLight.intensity = beam * 14.5;
+    outerConeMat.opacity = Math.min(0.42, beam * 0.18);
+    innerConeMat.opacity = Math.min(0.55, beam * 0.25);
+
+    const glareActive = glare > 0.002;
+    glareHaloSprite.visible = glareActive;
+    glareStreakSprite.visible = glareActive;
+    glareHaloMat.opacity = Math.min(1, glare * 0.94);
+    glareStreakMat.opacity = Math.min(1, glare * 0.8);
+  };
 
   return {
     backpackGroup,
@@ -536,6 +771,7 @@ export function createEvanBackpackFlashlight(): EvanBackpackFlashlightRig {
     sideHolsterAnchor,
     materials: allMaterials,
     geometries: allGeometries,
+    setFlashlightBeam,
     setWireframe: (enabled: boolean) => {
       for (const mat of allMaterials) {
         mat.wireframe = enabled;
@@ -544,6 +780,8 @@ export function createEvanBackpackFlashlight(): EvanBackpackFlashlightRig {
     dispose: () => {
       for (const geo of allGeometries) geo.dispose();
       for (const mat of allMaterials) mat.dispose();
+      for (const mat of beamMaterials) mat.dispose();
+      for (const tex of beamTextures) tex.dispose();
     },
   };
 }

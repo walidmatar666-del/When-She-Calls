@@ -1,10 +1,16 @@
 import * as THREE from 'three';
-import { computeEvanWalkKinematics, EVAN_WALK_STRIDE_SPEED } from './evanLegsBoots';
+import { computeBackpackFlashlightArmAngles } from './evanArmsHands';
+import {
+  computeEvanStairDescentKinematics,
+  computeEvanWalkKinematics,
+  EVAN_WALK_STRIDE_SPEED,
+} from './evanLegsBoots';
 import {
   EvanExpressionId,
   EvanFacialControls,
   EvanPartId,
   EvanPoseId,
+  EvanPoseOverrides,
   getExpressionFacialControls,
 } from '../types';
 
@@ -94,6 +100,7 @@ export interface EvanSkeletonRig {
     expression: EvanExpressionId;
     facialControls?: EvanFacialControls;
     gazeOverride: number | null;
+    poseOverrides?: EvanPoseOverrides;
   }) => void;
   createOverlayHelper: () => THREE.SkeletonHelper;
   dispose: () => void;
@@ -320,10 +327,12 @@ export function createEvanSkeleton(): EvanSkeletonRig {
     expression,
     facialControls,
     gazeOverride,
+    poseOverrides,
   }) => {
     const t = animated ? elapsedSec : 0;
+    const legPose = poseOverrides?.lowerBodyPose ?? pose;
     hips.position.set(0, pelvisY - 0.555, 0);
-    if (pose === 'walk' || pose === 'pockets-walk') {
+    if (legPose === 'walk' || legPose === 'pockets-walk') {
       const stride = t * EVAN_WALK_STRIDE_SPEED;
       hips.rotation.set(0, -Math.sin(stride) * 0.035, Math.sin(stride) * 0.015);
     } else {
@@ -340,7 +349,11 @@ export function createEvanSkeleton(): EvanSkeletonRig {
     let neckRy = 0;
     let neckRz = 0;
 
-    if (pose === 'pockets') {
+    if (
+      pose === 'pockets' ||
+      pose === 'backpack-reach' ||
+      pose === 'flashlight-pull'
+    ) {
       const breath = Math.sin(t * 1.4);
       torsoTy = breath * 0.0015;
       torsoRx = 0.03 + breath * 0.008;
@@ -359,6 +372,17 @@ export function createEvanSkeleton(): EvanSkeletonRig {
       neckRx = 0.085 + Math.cos(stride * 2) * 0.016;
       neckRy = -Math.sin(stride) * 0.025;
       neckRz = Math.sin(stride) * 0.012;
+    } else if (pose === 'flashlight-draw' && legPose === 'stair-descent') {
+      const stair = computeEvanStairDescentKinematics(elapsedSec, animated);
+      const pulse = Math.sin(t * 1.8);
+      torsoTy = pulse * 0.001;
+      torsoRx = 0.11 + stair.torsoLeanOffset;
+      torsoRy = -0.04 + stair.hipsYaw * 1.4;
+      torsoRz = stair.hipsRoll * 1.2;
+      neckTy = pulse * 0.0015;
+      neckRx = 0.14 + pulse * 0.01;
+      neckRy = -0.06 + Math.sin(t * 0.8) * 0.035;
+      neckRz = 0.01;
     } else if (pose === 'flashlight-draw') {
       const pulse = Math.sin(t * 1.8);
       torsoTy = pulse * 0.001;
@@ -378,7 +402,7 @@ export function createEvanSkeleton(): EvanSkeletonRig {
     chest.rotation.set(torsoRx * 0.55, torsoRy * 0.55, torsoRz * 0.55);
 
     neck.position.set(0, 0.135 + neckTy, 0);
-    neck.rotation.set(neckRx, neckRy, neckRz);
+    neck.rotation.set(neckRx + (poseOverrides?.neckPitchOffset ?? 0), neckRy, neckRz);
 
     // 2. Arms & Fingers
     leftArm.shoulder.rotation.set(0, 0, 0);
@@ -423,22 +447,40 @@ export function createEvanSkeleton(): EvanSkeletonRig {
       syncFingerBones(rightArm.fingers, -1, 0.14, 0.08, 2.0);
       rightArm.fingers.thumb1.rotation.set(-0.34, -0.28, 0.22);
       rightArm.fingers.thumb2.rotation.set(-0.04, 0, 0.14);
+    } else if (pose === 'backpack-reach' || pose === 'flashlight-pull') {
+      const reach = computeBackpackFlashlightArmAngles(pose, t);
+      const breath = Math.sin(t * 1.4);
+      leftArm.upperArm.rotation.set(0.24 + breath * 0.012, 0.08, 0.20);
+      leftArm.forearm.rotation.set(-1.44 - breath * 0.01, 0, -0.72);
+      leftArm.hand.rotation.set(-0.50, -0.10, -0.98);
+      syncFingerBones(leftArm.fingers, 1, 0.85, 0.58);
+
+      rightArm.upperArm.rotation.set(...reach.upperArm);
+      rightArm.forearm.rotation.set(...reach.forearm);
+      rightArm.hand.rotation.set(...reach.hand);
+      syncFingerBones(rightArm.fingers, -1, reach.fingerCurl, reach.thumbPinch, 1.15);
     } else {
       const pulse = Math.sin(t * 1.8);
+      const pitchOffset = poseOverrides?.rightArmPitchOffset ?? 0;
+      const yawOffset = poseOverrides?.rightArmYawOffset ?? 0;
       leftArm.upperArm.rotation.set(0.12 + pulse * 0.015, 0.04, 0.15);
       leftArm.forearm.rotation.set(-0.46, 0, -0.10);
       leftArm.hand.rotation.set(0.06, 0, -0.08);
       syncFingerBones(leftArm.fingers, 1, 0.46, 0.30);
 
       rightArm.shoulder.rotation.set(-0.08, 0, 0);
-      rightArm.upperArm.rotation.set(-0.88 + pulse * 0.016, -0.08, -0.14);
+      rightArm.upperArm.rotation.set(
+        -0.88 + pulse * 0.016 + pitchOffset,
+        -0.08 + yawOffset,
+        -0.14,
+      );
       rightArm.forearm.rotation.set(-0.32 + pulse * 0.018, -0.12, 0.14);
       rightArm.hand.rotation.set(0.90, -0.16, 0.06);
       syncFlashlightGripBones(rightArm.fingers);
     }
 
     // 3. Legs & Boots
-    if (pose === 'a-pose') {
+    if (legPose === 'a-pose') {
       leftLeg.upperLeg.rotation.set(0, 0.04, 0.05);
       leftLeg.lowerLeg.rotation.set(0, 0, 0);
       leftLeg.foot.rotation.set(0, 0, -0.05);
@@ -446,7 +488,7 @@ export function createEvanSkeleton(): EvanSkeletonRig {
       rightLeg.upperLeg.rotation.set(0, -0.04, -0.05);
       rightLeg.lowerLeg.rotation.set(0, 0, 0);
       rightLeg.foot.rotation.set(0, 0, 0.05);
-    } else if (pose === 'walk' || pose === 'pockets-walk') {
+    } else if (legPose === 'walk' || legPose === 'pockets-walk') {
       const walk = computeEvanWalkKinematics(elapsedSec, animated);
 
       leftLeg.upperLeg.rotation.set(walk.left.hipRx, 0.02, 0.02);
@@ -456,7 +498,16 @@ export function createEvanSkeleton(): EvanSkeletonRig {
       rightLeg.upperLeg.rotation.set(walk.right.hipRx, -0.02, -0.02);
       rightLeg.lowerLeg.rotation.set(walk.right.kneeRx, 0, 0);
       rightLeg.foot.rotation.set(walk.right.footRx, 0, 0.02);
-    } else if (pose === 'flashlight-draw') {
+    } else if (legPose === 'stair-descent') {
+      const stair = computeEvanStairDescentKinematics(elapsedSec, animated);
+      leftLeg.upperLeg.rotation.set(stair.left.hipRx, 0, 0);
+      leftLeg.lowerLeg.rotation.set(stair.left.kneeRx, 0, 0);
+      leftLeg.foot.rotation.set(stair.left.footRx, 0, 0);
+
+      rightLeg.upperLeg.rotation.set(stair.right.hipRx, 0, 0);
+      rightLeg.lowerLeg.rotation.set(stair.right.kneeRx, 0, 0);
+      rightLeg.foot.rotation.set(stair.right.footRx, 0, 0);
+    } else if (legPose === 'flashlight-draw') {
       const pulse = Math.sin(t * 1.8);
       leftLeg.upperLeg.rotation.set(-0.14, 0.08, 0.06);
       leftLeg.lowerLeg.rotation.set(0.22 + pulse * 0.01, 0, 0);

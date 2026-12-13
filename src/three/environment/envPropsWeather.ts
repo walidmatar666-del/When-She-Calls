@@ -19,6 +19,7 @@ export interface EnvPropsWeatherRig {
   mediumGroup: THREE.Group;
   smallGroup: THREE.Group;
   update: (elapsedSec: number, lightingMode: PropsWeatherLightingMode) => void;
+  setMistVisible: (visible: boolean) => void;
   setWireframe: (enabled: boolean) => void;
   dispose: () => void;
 }
@@ -317,6 +318,9 @@ export function createEnvPropsWeather(): EnvPropsWeatherRig {
     mediumGroup,
     smallGroup,
     update,
+    setMistVisible: (visible: boolean) => {
+      mistGroup.visible = visible;
+    },
     setWireframe: (enabled: boolean) => {
       for (const mat of materials) {
         if ('wireframe' in mat) {

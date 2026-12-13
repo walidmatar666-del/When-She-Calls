@@ -3,6 +3,7 @@ import { createEvanArmsHands, EvanArmsHandsRig } from './evanArmsHands';
 import {
   createEvanBackpackFlashlight,
   EvanBackpackFlashlightRig,
+  EvanFlashlightBeamParams,
 } from './evanBackpackFlashlight';
 import { createEvanEyesBrows, EvanEyesBrowsRig } from './evanEyesBrows';
 import { createEvanHeadShell, EvanHeadShellRig } from './evanHeadShell';
@@ -13,6 +14,7 @@ import {
   EvanFacialControls,
   EvanPartId,
   EvanPoseId,
+  EvanPoseOverrides,
   getExpressionFacialControls,
 } from '../types';
 import { createEvanSkeleton, EvanSkeletonRig } from './evanSkeleton';
@@ -56,7 +58,13 @@ export interface EvanCharacterRig {
   setGazeOverride: (gazeX: number | null) => void;
   setWireframe: (enabled: boolean) => void;
   setOpacity: (opacity: number) => void;
-  applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => void;
+  setFlashlightBeam: (params: EvanFlashlightBeamParams) => void;
+  applyPose: (
+    pose: EvanPoseId,
+    elapsedSec: number,
+    animated: boolean,
+    poseOverrides?: EvanPoseOverrides,
+  ) => void;
   getExportTarget: (partId: EvanPartId) => THREE.Object3D;
   dispose: () => void;
 }
@@ -157,22 +165,38 @@ export function createEvanCharacterRig(): EvanCharacterRig {
   let currentExpression: EvanExpressionId = 'weary-neutral';
   let currentFacialControls: EvanFacialControls = getExpressionFacialControls('weary-neutral');
   let currentGazeOverride: number | null = null;
+  let currentPoseOverrides: EvanPoseOverrides | undefined;
   let lastElapsedSec = 0;
   let lastAnimated = false;
   pelvisPivot.position.y = EVAN_BIND_PELVIS_Y;
 
-  const syncFlashlightMount = (pose: EvanPoseId) => {
+  const syncFlashlightMount = (
+    pose: EvanPoseId,
+    elapsedSec: number,
+    overrides?: EvanPoseOverrides,
+  ) => {
     const showAll = currentPart === 'assembled';
-    const heldInHand = showAll && pose === 'flashlight-draw';
+    const pulledFromPocket = showAll && pose === 'flashlight-pull' && elapsedSec >= 0.85;
+    const heldInHand = showAll && (pose === 'flashlight-draw' || pulledFromPocket);
     const targetParent = heldInHand
       ? skeletonRig.bones.rightGripBone
       : skeletonRig.bones.holsterFlashlightAnchor;
     if (backpackFlashlight.flashlightGroup.parent !== targetParent) {
       targetParent.add(backpackFlashlight.flashlightGroup);
     }
-    if (heldInHand) {
+    if (pulledFromPocket) {
+      const tiltU = Math.min(1, Math.max(0, (elapsedSec - 0.85) / 1.0));
+      const smoothTilt = tiltU * tiltU * (3 - 2 * tiltU);
+      backpackFlashlight.flashlightGroup.position.set(0.002, 0.0, 0.004);
+      backpackFlashlight.flashlightGroup.rotation.set(
+        -1.52 + smoothTilt * (0.062 + 1.52),
+        0.15 * smoothTilt,
+        0.0,
+      );
+    } else if (heldInHand) {
+      const aimDown = overrides?.flashlightAimDown ?? 0;
       backpackFlashlight.flashlightGroup.position.set(0.002, 0, 0.003);
-      backpackFlashlight.flashlightGroup.rotation.set(0.48, 0.04, 0);
+      backpackFlashlight.flashlightGroup.rotation.set(0.48 + aimDown, 0.04, 0);
     } else {
       backpackFlashlight.flashlightGroup.position.set(0, -0.015, 0);
       backpackFlashlight.flashlightGroup.rotation.set(-Math.PI / 2 - 0.12, 0, 0.04);
@@ -190,10 +214,11 @@ export function createEvanCharacterRig(): EvanCharacterRig {
       expression: currentExpression,
       facialControls: currentFacialControls,
       gazeOverride: currentGazeOverride,
+      poseOverrides: currentPoseOverrides,
     });
   };
 
-  syncFlashlightMount(currentPose);
+  syncFlashlightMount(currentPose, lastElapsedSec, currentPoseOverrides);
   syncSkeletonNow();
 
   interface MaterialOpacityState {
@@ -211,10 +236,11 @@ export function createEvanCharacterRig(): EvanCharacterRig {
   const meshShadowStates: MeshShadowState[] = [];
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
+    if (obj.userData?.ignoreOpacitySync) return;
     meshShadowStates.push({ mesh: obj, baseCastShadow: obj.castShadow });
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
-      if (!mat || seenMaterials.has(mat)) continue;
+      if (!mat || mat.userData?.ignoreOpacitySync || seenMaterials.has(mat)) continue;
       seenMaterials.add(mat);
       materialStates.push({
         material: mat,
@@ -268,7 +294,7 @@ export function createEvanCharacterRig(): EvanCharacterRig {
       armsHandsSlot.visible = showAll || partId === 'arms-hands';
       legsBootsSlot.visible = showAll || partId === 'legs-boots';
       backpackSlot.visible = showAll || partId === 'backpack-flashlight';
-      syncFlashlightMount(currentPose);
+      syncFlashlightMount(currentPose, lastElapsedSec, currentPoseOverrides);
       syncSkeletonNow();
     },
     setExpression: (expressionId: EvanExpressionId) => {
@@ -320,19 +346,36 @@ export function createEvanCharacterRig(): EvanCharacterRig {
         entry.material.depthWrite = entry.baseDepthWrite;
       }
     },
-    applyPose: (pose: EvanPoseId, elapsedSec: number, animated: boolean) => {
+    setFlashlightBeam: (params: EvanFlashlightBeamParams) => {
+      backpackFlashlight.setFlashlightBeam(params);
+    },
+    applyPose: (
+      pose: EvanPoseId,
+      elapsedSec: number,
+      animated: boolean,
+      poseOverrides?: EvanPoseOverrides,
+    ) => {
       currentPose = pose;
+      currentPoseOverrides = poseOverrides;
       lastElapsedSec = elapsedSec;
       lastAnimated = animated;
       const t = animated ? elapsedSec : 0;
 
       // Mirror pose metadata onto reference pivot groups and drive leg floor compensation
-      if (pose === 'pockets') {
+      if (
+        pose === 'pockets' ||
+        pose === 'backpack-reach' ||
+        pose === 'flashlight-pull'
+      ) {
         const breath = Math.sin(t * 1.4);
         torsoPivot.position.set(0, breath * 0.0015, 0);
         torsoPivot.rotation.set(0.03 + breath * 0.008, 0, 0);
         neckPivot.position.set(0, breath * 0.002, 0);
-        neckPivot.rotation.set(0.05 + breath * 0.015, Math.sin(t * 0.55) * 0.03, 0);
+        neckPivot.rotation.set(
+          0.05 + breath * 0.015 + (poseOverrides?.neckPitchOffset ?? 0),
+          Math.sin(t * 0.55) * 0.03,
+          0,
+        );
       } else if (pose === 'walk' || pose === 'pockets-walk') {
         const stride = t * EVAN_WALK_STRIDE_SPEED;
         const settle = Math.cos(stride * 2) * 0.003;
@@ -340,7 +383,7 @@ export function createEvanCharacterRig(): EvanCharacterRig {
         torsoPivot.rotation.set(0.085, Math.sin(stride) * 0.045, -Math.sin(stride) * 0.018);
         neckPivot.position.set(0, settle * 0.5, 0);
         neckPivot.rotation.set(
-          0.085 + Math.cos(stride * 2) * 0.016,
+          0.085 + Math.cos(stride * 2) * 0.016 + (poseOverrides?.neckPitchOffset ?? 0),
           -Math.sin(stride) * 0.025,
           Math.sin(stride) * 0.012,
         );
@@ -349,20 +392,34 @@ export function createEvanCharacterRig(): EvanCharacterRig {
         torsoPivot.rotation.set(0, 0, 0);
         neckPivot.position.set(0, 0, 0);
         neckPivot.rotation.set(0, 0, 0);
+      } else if (poseOverrides?.lowerBodyPose === 'stair-descent') {
+        const pulse = Math.sin(t * 1.8);
+        torsoPivot.position.set(0, pulse * 0.001, 0);
+        torsoPivot.rotation.set(0.15, -0.04, 0.015);
+        neckPivot.position.set(0, pulse * 0.0015, 0);
+        neckPivot.rotation.set(
+          0.14 + pulse * 0.01 + (poseOverrides?.neckPitchOffset ?? 0),
+          -0.06 + Math.sin(t * 0.8) * 0.035,
+          0.01,
+        );
       } else {
         const pulse = Math.sin(t * 1.8);
         torsoPivot.position.set(0, pulse * 0.001, 0);
         torsoPivot.rotation.set(0.06, -0.06, 0.015);
         neckPivot.position.set(0, pulse * 0.0015, 0);
-        neckPivot.rotation.set(0.13 + pulse * 0.012, -0.18 + Math.sin(t * 0.7) * 0.025, 0.02);
+        neckPivot.rotation.set(
+          0.13 + pulse * 0.012 + (poseOverrides?.neckPitchOffset ?? 0),
+          -0.18 + Math.sin(t * 0.7) * 0.025,
+          0.02,
+        );
       }
 
-      const legYOffset = legsBoots.applyPose(pose, elapsedSec, animated);
+      const legYOffset = legsBoots.applyPose(pose, elapsedSec, animated, poseOverrides);
       if (currentPart === 'assembled' || currentPart === 'legs-boots') {
         pelvisPivot.position.y = EVAN_BIND_PELVIS_Y + legYOffset;
       }
 
-      syncFlashlightMount(pose);
+      syncFlashlightMount(pose, animated ? elapsedSec : 0, poseOverrides);
       syncSkeletonNow();
     },
     getExportTarget: (_partId: EvanPartId) => {

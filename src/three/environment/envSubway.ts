@@ -15,7 +15,7 @@ export interface EnvSubwayRig {
   bigGroup: THREE.Group;
   mediumGroup: THREE.Group;
   smallGroup: THREE.Group;
-  update: (elapsedSec: number, lightingMode: SubwayLightingMode) => void;
+  update: (elapsedSec: number, lightingMode: SubwayLightingMode, glowScale?: number) => void;
   setWireframe: (enabled: boolean) => void;
   dispose: () => void;
 }
@@ -215,11 +215,16 @@ export function createEnvSubway(): EnvSubwayRig {
 
   group.add(bigGroup, mediumGroup, smallGroup);
 
-  const update = (elapsedSec: number, lightingMode: SubwayLightingMode) => {
+  const update = (
+    elapsedSec: number,
+    lightingMode: SubwayLightingMode,
+    glowScale = 1,
+  ) => {
     const flicker = evaluateFluorescentFlicker(elapsedSec);
     const isNight = lightingMode === 'night-ambient';
+    const clampedGlow = Math.max(0, Math.min(2, glowScale));
 
-    mats.matFluorescentTube.emissiveIntensity = (isNight ? 2.85 : 2.1) * flicker;
+    mats.matFluorescentTube.emissiveIntensity = (isNight ? 2.85 : 2.1) * flicker * clampedGlow;
     tubeLight.intensity = (isNight ? 3.2 : 2.2) * 1.15 * flicker;
     uplightBounce.intensity = (isNight ? 1.45 : 0.9) * 1.15 * (0.65 + 0.35 * flicker);
 
